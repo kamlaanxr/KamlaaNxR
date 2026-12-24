@@ -1,0 +1,3193 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>reCAPTCHA画像メーカー（全16言語・数値入力・画像直接貼り付け対応）</title>
+  <!-- Google Fonts: 全16言語をCanvas上で文字化けなく描画するためのフォント群 -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Arabic:wght@400;700&family=Noto+Sans+Devanagari:wght@400;700&family=Noto+Sans+JP:wght@400;500;700&family=Noto+Sans+KR:wght@400;700&family=Noto+Sans+SC:wght@400;700&family=Noto+Sans+TC:wght@400;700&family=Noto+Sans+Thai:wght@400;700&family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --primary: #1673e6;
+      --primary-hover: #125ec0;
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --surface-sub: #f8fafc;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --text: #0f172a;
+      --text-muted: #64748b;
+      --danger: #dc2626;
+      --success: #059669;
+      --radius-lg: 16px;
+      --radius-md: 10px;
+      --radius-sm: 8px;
+      --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.06);
+      --shadow-md: 0 8px 24px rgba(15, 23, 42, 0.08);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: 'Noto Sans', 'Noto Sans JP', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* ヘッダー */
+    .app-header {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .app-header-inner {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 12px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px 12px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+      flex: 1 1 220px;
+    }
+
+    .brand-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: var(--primary);
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 3px 10px rgba(22, 115, 230, 0.28);
+      flex-shrink: 0;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+      line-height: 1.25;
+      white-space: nowrap;
+    }
+
+    .brand p {
+      margin: 0;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    @media (max-width: 520px) {
+      .app-header-inner {
+        padding: 10px 14px;
+      }
+      .brand h1 {
+        font-size: 14px;
+      }
+      .brand p {
+        font-size: 11px;
+      }
+      #btn-apply-demo {
+        width: 100%;
+      }
+    }
+
+    /* メイン2カラムレイアウト */
+    .main-container {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 20px;
+      display: grid;
+      grid-template-columns: minmax(320px, 470px) 1fr;
+      gap: 24px;
+      align-items: start;
+    }
+
+    @media (max-width: 960px) {
+      .main-container {
+        grid-template-columns: 1fr;
+        padding: 14px;
+        gap: 18px;
+      }
+      .preview-column {
+        order: -1;
+        position: static !important;
+      }
+    }
+
+    /* パネルカード */
+    .panel-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 18px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .panel.highlight {
+      border-color: #93c5fd;
+      background: linear-gradient(180deg, #eff6ff 0%, #ffffff 30%);
+    }
+
+    .panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .panel-title {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .step-badge {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: #dbeafe;
+      color: var(--primary);
+      font-size: 12px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .badge-tag {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: #dbeafe;
+      color: #1d4ed8;
+    }
+
+    .badge-tag.warn {
+      background: #fef3c7;
+      color: #92400e;
+    }
+
+    /* フォーム要素 */
+    .field {
+      margin-bottom: 12px;
+    }
+
+    .field:last-child {
+      margin-bottom: 0;
+    }
+
+    .field label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: #334155;
+      margin-bottom: 6px;
+    }
+
+    .input,
+    .select,
+    .textarea {
+      width: 100%;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-md);
+      padding: 9px 12px;
+      font-size: 13px;
+      font-family: inherit;
+      color: var(--text);
+      background: #fff;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+
+    .input:focus,
+    .select:focus,
+    .textarea:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(22, 115, 230, 0.15);
+    }
+
+    .textarea {
+      resize: vertical;
+      min-height: 60px;
+    }
+
+    .row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    /* ネイティブ <input type="file"> の直接表示用スタイル */
+    .native-file-box {
+      border: 2px dashed #94a3b8;
+      border-radius: 12px;
+      padding: 12px;
+      background: var(--surface-sub);
+      transition: border-color 0.15s, background 0.15s;
+    }
+
+    .native-file-box.dragover {
+      border-color: var(--primary);
+      background: #eff6ff;
+    }
+
+    .native-file-title {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #1e293b;
+      margin: 0 0 6px;
+    }
+
+    .native-file-hint {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin: 6px 0 0;
+    }
+
+    input[type="file"].native-file-input {
+      display: block;
+      width: 100%;
+      font-size: 12px;
+      color: #334155;
+      background: #ffffff;
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      padding: 6px;
+      cursor: pointer;
+    }
+
+    input[type="file"].native-file-input::file-selector-button {
+      margin-right: 10px;
+      padding: 7px 12px;
+      border: none;
+      border-radius: 6px;
+      background: var(--primary);
+      color: #ffffff;
+      font-size: 12px;
+      font-weight: 600;
+      font-family: inherit;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+
+    input[type="file"].native-file-input::file-selector-button:hover {
+      background: var(--primary-hover);
+    }
+
+    /* 画像直接貼り付けテキストボックス (contenteditable) */
+    .paste-box-wrap {
+      margin-top: 10px;
+    }
+
+    .paste-box-label {
+      display: block;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #334155;
+      margin-bottom: 5px;
+    }
+
+    .paste-box-row {
+      display: flex;
+      gap: 6px;
+      align-items: stretch;
+    }
+
+    .paste-box {
+      flex: 1 1 auto;
+      min-width: 0;
+      min-height: 38px;
+      max-height: 76px;
+      overflow-y: auto;
+      overflow-x: hidden;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-md);
+      padding: 8px 10px;
+      font-size: 12px;
+      line-height: 1.4;
+      color: var(--text);
+      background: #ffffff;
+      word-break: break-all;
+      transition: border-color 0.15s, box-shadow 0.15s, background 0.15s;
+      cursor: text;
+    }
+
+    .paste-box:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(22, 115, 230, 0.15);
+    }
+
+    .paste-box:empty::before {
+      content: attr(data-placeholder);
+      color: #94a3b8;
+      pointer-events: none;
+    }
+
+    .paste-box.pasted-ok {
+      border-color: var(--success);
+      background: #ecfdf5;
+    }
+
+    .paste-box img {
+      max-height: 44px;
+      max-width: 100%;
+      vertical-align: middle;
+      border-radius: 4px;
+    }
+
+    .paste-feedback {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--success);
+      margin-top: 4px;
+      min-height: 16px;
+    }
+
+    .paste-feedback.err {
+      color: var(--danger);
+    }
+
+    /* ステータス表示バー */
+    .status-box {
+      margin-top: 8px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      font-size: 11.5px;
+      font-weight: 600;
+      background: #f1f5f9;
+      color: #334155;
+      border: 1px solid var(--border);
+      word-break: break-word;
+    }
+
+    .status-box.loading {
+      background: #eff6ff;
+      color: #1d4ed8;
+      border-color: #bfdbfe;
+    }
+
+    .status-box.success {
+      background: #ecfdf5;
+      color: #047857;
+      border-color: #a7f3d0;
+    }
+
+    .status-box.error {
+      background: #fef2f2;
+      color: #b91c1c;
+      border-color: #fecaca;
+    }
+
+    /* ボタン */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      border: 1px solid transparent;
+      border-radius: var(--radius-md);
+      padding: 9px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      font-family: inherit;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: #fff;
+      box-shadow: 0 3px 10px rgba(22, 115, 230, 0.24);
+    }
+
+    .btn-primary:hover {
+      background: var(--primary-hover);
+    }
+
+    .btn-secondary {
+      background: #fff;
+      color: #334155;
+      border-color: var(--border-strong);
+    }
+
+    .btn-secondary:hover {
+      background: #f8fafc;
+      border-color: #94a3b8;
+    }
+
+    .btn-soft {
+      background: #eff6ff;
+      color: var(--primary);
+      border-color: #bfdbfe;
+    }
+
+    .btn-soft:hover {
+      background: #dbeafe;
+    }
+
+    .btn-danger-soft {
+      background: #fef2f2;
+      color: var(--danger);
+      border-color: #fecaca;
+    }
+
+    .btn-danger-soft:hover {
+      background: #fee2e2;
+    }
+
+    .btn-sm {
+      padding: 6px 10px;
+      font-size: 12px;
+      border-radius: var(--radius-sm);
+    }
+
+    /* セグメントコントロール */
+    .segmented {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      background: #e2e8f0;
+      padding: 3px;
+      border-radius: var(--radius-md);
+      gap: 3px;
+    }
+
+    .segmented-3 {
+      grid-template-columns: repeat(3, 1fr);
+    }
+
+    .segmented button {
+      border: none;
+      background: transparent;
+      padding: 7px 6px;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #475569;
+      border-radius: 7px;
+      cursor: pointer;
+      font-family: inherit;
+      transition: all 0.15s;
+    }
+
+    .segmented button.active {
+      background: #fff;
+      color: var(--primary);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+    }
+
+    /* クイックズームボタン */
+    .quick-zoom-row {
+      display: flex;
+      gap: 5px;
+      flex-wrap: wrap;
+      margin: 6px 0 10px;
+    }
+
+    .quick-zoom-btn {
+      flex: 1 1 auto;
+      border: 1px solid var(--border-strong);
+      background: #fff;
+      color: #334155;
+      border-radius: 6px;
+      padding: 4px 6px;
+      font-size: 11px;
+      font-weight: 700;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      cursor: pointer;
+      transition: all 0.12s;
+    }
+
+    .quick-zoom-btn:hover {
+      border-color: var(--primary);
+      color: var(--primary);
+      background: #eff6ff;
+    }
+
+    /* スライダー＋数値入力（双方向同期） */
+    .slider-row {
+      display: grid;
+      grid-template-columns: 76px 1fr auto;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .slider-row:last-child {
+      margin-bottom: 0;
+    }
+
+    .slider-row > span {
+      font-size: 11.5px;
+      color: #475569;
+      font-weight: 600;
+    }
+
+    .num-unit-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      justify-content: flex-end;
+    }
+
+    .num-input {
+      width: 62px;
+      border: 1px solid var(--border-strong);
+      border-radius: 6px;
+      padding: 4px 6px;
+      font-size: 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      text-align: right;
+      color: var(--text);
+      background: #fff;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+
+    .num-input:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 2px rgba(22, 115, 230, 0.15);
+    }
+
+    .num-unit {
+      font-size: 11px;
+      color: var(--text-muted);
+      min-width: 16px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--primary);
+      cursor: pointer;
+      margin: 0;
+    }
+
+    /* 折りたたみ */
+    details.accordion {
+      border-top: 1px solid var(--border);
+      margin-top: 12px;
+      padding-top: 10px;
+    }
+
+    details.accordion summary {
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 700;
+      color: #334155;
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      user-select: none;
+    }
+
+    details.accordion summary::-webkit-details-marker {
+      display: none;
+    }
+
+    details.accordion summary::after {
+      content: '▾';
+      font-size: 13px;
+      color: var(--text-muted);
+      transition: transform 0.15s;
+    }
+
+    details.accordion[open] summary::after {
+      transform: rotate(180deg);
+    }
+
+    .accordion-body {
+      padding-top: 12px;
+    }
+
+    /* 個別タイルスロット */
+    .tile-slots {
+      display: grid;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .tile-slot-card {
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      background: var(--surface-sub);
+      padding: 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .tile-slot-thumb {
+      position: relative;
+      aspect-ratio: 1;
+      border-radius: 6px;
+      background: #e2e8f0;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      font-weight: 700;
+      color: #64748b;
+    }
+
+    .tile-slot-thumb img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .tile-slot-clear {
+      position: absolute;
+      top: 3px;
+      right: 3px;
+      z-index: 3;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      border: none;
+      background: rgba(15, 23, 42, 0.78);
+      color: #fff;
+      font-size: 12px;
+      line-height: 1;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    input[type="file"].tile-slot-input {
+      width: 100%;
+      font-size: 10px;
+      padding: 0;
+      border: none;
+      background: transparent;
+      cursor: pointer;
+    }
+
+    input[type="file"].tile-slot-input::file-selector-button {
+      width: 100%;
+      padding: 4px 6px;
+      border: 1px solid var(--border-strong);
+      border-radius: 5px;
+      background: #ffffff;
+      color: #334155;
+      font-size: 10.5px;
+      font-weight: 600;
+      font-family: inherit;
+      cursor: pointer;
+    }
+
+    /* プレビューカラム */
+    .preview-column {
+      position: sticky;
+      top: 78px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .preview-toolbar {
+      width: 100%;
+      max-width: 480px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .preview-status {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 600;
+      color: #334155;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #10b981;
+      flex-shrink: 0;
+    }
+
+    .canvas-stage {
+      width: 100%;
+      max-width: 480px;
+      background: repeating-conic-gradient(#e2e8f0 0% 25%, #f8fafc 0% 50%) 50% / 18px 18px;
+      border-radius: 18px;
+      padding: 12px;
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: var(--shadow-md);
+    }
+
+    #preview-canvas {
+      width: 100%;
+      height: auto;
+      display: block;
+      cursor: pointer;
+      border-radius: 8px;
+    }
+
+    .export-bar {
+      width: 100%;
+      max-width: 480px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    @media (max-width: 520px) {
+      .export-bar {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* チェックボックス行 */
+    .check-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      color: #334155;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .check-row input {
+      width: 15px;
+      height: 15px;
+      accent-color: var(--primary);
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    /* カラーピッカー行 */
+    .color-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .color-input-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    input[type="color"] {
+      width: 32px;
+      height: 32px;
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      padding: 2px;
+      background: #fff;
+      cursor: pointer;
+    }
+
+    .swatches {
+      display: flex;
+      gap: 6px;
+    }
+
+    .swatch {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      border: 2px solid #fff;
+      box-shadow: 0 0 0 1px #cbd5e1;
+      cursor: pointer;
+    }
+
+    .sub-box {
+      background: var(--surface-sub);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      margin-top: 10px;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* トースト通知 */
+    #toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translate(-50%, 16px);
+      opacity: 0;
+      pointer-events: none;
+      background: #0f172a;
+      color: #fff;
+      padding: 10px 18px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      box-shadow: 0 10px 25px rgba(15, 23, 42, 0.25);
+      transition: all 0.22s ease;
+      z-index: 100;
+      max-width: 90vw;
+      text-align: center;
+    }
+
+    #toast.show {
+      opacity: 1;
+      transform: translate(-50%, 0);
+    }
+  </style>
+</head>
+<body>
+  <!-- 上部ナビゲーション -->
+  <header class="app-header">
+    <div class="app-header-inner">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="7" height="7" rx="1"></rect>
+            <rect x="14" y="3" width="7" height="7" rx="1"></rect>
+            <rect x="14" y="14" width="7" height="7" rx="1"></rect>
+            <rect x="3" y="14" width="7" height="7" rx="1"></rect>
+          </svg>
+        </div>
+        <div>
+          <h1>reCAPTCHA画像メーカー</h1>
+          <p>全16言語・数値入力同期・画像直接貼り付け・高解像度PNG出力</p>
+        </div>
+      </div>
+      <button id="btn-apply-demo" type="button" class="btn btn-secondary btn-sm">サンプル画像を適用</button>
+    </div>
+  </header>
+
+  <!-- メインコンテンツ -->
+  <main class="main-container">
+    <!-- 左カラム：操作パネル -->
+    <div class="panel-stack">
+
+      <!-- 1. ベーステンプレート画像ローダー -->
+      <section class="panel highlight">
+        <div class="panel-header">
+          <h2 class="panel-title">
+            <span class="step-badge">1</span>
+            ベーステンプレート画像を使う
+          </h2>
+          <span id="template-status-badge" class="badge-tag">標準レプリカ使用中</span>
+        </div>
+
+        <!-- ネイティブ input[type=file] 直接配置 ＋ ドラッグ＆ドロップ -->
+        <div id="template-dropzone" class="native-file-box">
+          <p class="native-file-title">テンプレート画像を選択（またはここにドロップ）</p>
+          <input id="template-file-input" type="file" class="native-file-input" />
+          <p class="native-file-hint">※すべてのファイルを選択可能にし、画像として自動検証します</p>
+        </div>
+
+        <!-- (a) テンプレート用：画像直接貼り付け＆URLテキストボックス -->
+        <div class="paste-box-wrap">
+          <span class="paste-box-label">画像を直接貼り付け（長押し / Ctrl+V）または URL入力</span>
+          <div class="paste-box-row">
+            <div id="template-paste-box" class="paste-box" contenteditable="true" role="textbox" aria-label="テンプレート画像を直接貼り付けまたはURL入力" data-placeholder="ここに画像を貼り付け、または画像URLを入力..."></div>
+            <button id="btn-load-template-paste" type="button" class="btn btn-secondary btn-sm">読込</button>
+            <button id="btn-clear-template-paste" type="button" class="btn btn-secondary btn-sm">クリア</button>
+          </div>
+          <div id="template-paste-feedback" class="paste-feedback"></div>
+        </div>
+
+        <!-- リアルタイム読み込みステータス表示 -->
+        <div id="template-load-status" class="status-box">
+          待機中：未選択の場合は標準レプリカ（3:4 高精細）を使用します。
+        </div>
+
+        <!-- テンプレート読込後のコントロール -->
+        <div id="template-loaded-controls" class="hidden" style="margin-top: 12px;">
+          <div class="row" style="justify-content: space-between; margin-bottom: 10px; flex-wrap: wrap;">
+            <span id="template-info-text" style="font-size: 12px; color: #334155; font-weight: 600;">読込済み</span>
+            <button id="btn-clear-template" type="button" class="btn btn-danger-soft btn-sm">テンプレートを解除</button>
+          </div>
+
+          <div class="field">
+            <label>テンプレート上のヘッダー文字モード</label>
+            <div class="segmented">
+              <button type="button" data-header-mode="overwrite" class="header-mode-btn active">多言語上書き</button>
+              <button type="button" data-header-mode="fill-blanks" class="header-mode-btn">空欄差し込み (日本語)</button>
+            </div>
+          </div>
+
+          <!-- 空欄差し込みモード用の微調整（全スライダー＋数値入力） -->
+          <div id="blank-adjust-box" class="sub-box hidden">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+              <span style="font-size:12px; font-weight:700; color:#1e293b;">空欄差し込み位置・サイズ調整</span>
+              <button id="btn-reset-blanks" type="button" class="btn btn-secondary btn-sm" style="padding:3px 8px; font-size:11px;">リセット</button>
+            </div>
+            <div class="slider-row">
+              <span>見出し X</span>
+              <input id="blank-h-x" type="range" min="10" max="45" step="0.5" value="28.5" />
+              <div class="num-unit-wrap">
+                <input id="blank-h-x-num" type="number" min="10" max="45" step="0.5" value="28.5" class="num-input" />
+                <span class="num-unit">%</span>
+              </div>
+            </div>
+            <div class="slider-row">
+              <span>見出し Y</span>
+              <input id="blank-h-y" type="range" min="6" max="15" step="0.2" value="10.2" />
+              <div class="num-unit-wrap">
+                <input id="blank-h-y-num" type="number" min="6" max="15" step="0.2" value="10.2" class="num-input" />
+                <span class="num-unit">%</span>
+              </div>
+            </div>
+            <div class="slider-row">
+              <span>見出しサイズ</span>
+              <input id="blank-h-size" type="range" min="20" max="60" step="1" value="40" />
+              <div class="num-unit-wrap">
+                <input id="blank-h-size-num" type="number" min="20" max="60" step="1" value="40" class="num-input" />
+                <span class="num-unit">px</span>
+              </div>
+            </div>
+            <div class="slider-row">
+              <span>説明文 X</span>
+              <input id="blank-s-x" type="range" min="8" max="30" step="0.5" value="20.8" />
+              <div class="num-unit-wrap">
+                <input id="blank-s-x-num" type="number" min="8" max="30" step="0.5" value="20.8" class="num-input" />
+                <span class="num-unit">%</span>
+              </div>
+            </div>
+            <div class="slider-row">
+              <span>説明文 Y</span>
+              <input id="blank-s-y" type="range" min="11" max="19" step="0.2" value="14.3" />
+              <div class="num-unit-wrap">
+                <input id="blank-s-y-num" type="number" min="11" max="19" step="0.2" value="14.3" class="num-input" />
+                <span class="num-unit">%</span>
+              </div>
+            </div>
+            <div class="slider-row">
+              <span>説明サイズ</span>
+              <input id="blank-s-size" type="range" min="14" max="36" step="1" value="22" />
+              <div class="num-unit-wrap">
+                <input id="blank-s-size-num" type="number" min="14" max="36" step="1" value="22" class="num-input" />
+                <span class="num-unit">px</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- テンプレート領域の微調整（折りたたみ・全スライダー＋数値入力） -->
+        <details class="accordion">
+          <summary>テンプレート領域の微調整（グリッド位置）</summary>
+          <div class="accordion-body">
+            <div class="slider-row">
+              <span>グリッド上端</span>
+              <input id="region-top" type="range" min="15" max="35" step="0.2" value="22.0" />
+              <div class="num-unit-wrap">
+                <input id="region-top-num" type="number" min="15" max="35" step="0.2" value="22.0" class="num-input" />
+                <span class="num-unit">%</span>
+              </div>
+            </div>
+            <div class="slider-row">
+              <span>グリッド下端</span>
+              <input id="region-bottom" type="range" min="70" max="90" step="0.2" value="83.2" />
+              <div class="num-unit-wrap">
+                <input id="region-bottom-num" type="number" min="70" max="90" step="0.2" value="83.2" class="num-input" />
+                <span class="num-unit">%</span>
+              </div>
+            </div>
+            <div class="slider-row">
+              <span>グリッド左端</span>
+              <input id="region-left" type="range" min="2" max="15" step="0.2" value="8.5" />
+              <div class="num-unit-wrap">
+                <input id="region-left-num" type="number" min="2" max="15" step="0.2" value="8.5" class="num-input" />
+                <span class="num-unit">%</span>
+              </div>
+            </div>
+            <div class="slider-row">
+              <span>グリッド右端</span>
+              <input id="region-right" type="range" min="85" max="98" step="0.2" value="91.5" />
+              <div class="num-unit-wrap">
+                <input id="region-right-num" type="number" min="85" max="98" step="0.2" value="91.5" class="num-input" />
+                <span class="num-unit">%</span>
+              </div>
+            </div>
+            <div style="text-align:right; margin-top:6px;">
+              <button id="btn-reset-regions" type="button" class="btn btn-secondary btn-sm">標準座標に戻す</button>
+            </div>
+          </div>
+        </details>
+      </section>
+
+      <!-- 2. 言語・テキスト設定 -->
+      <section class="panel">
+        <div class="panel-header">
+          <h2 class="panel-title">
+            <span class="step-badge">2</span>
+            言語・テキスト設定（全16言語）
+          </h2>
+          <span id="rtl-badge" class="badge-tag warn hidden">RTL（右から左）</span>
+        </div>
+
+        <div class="field">
+          <label for="lang-select">表示言語</label>
+          <select id="lang-select" class="select"></select>
+        </div>
+
+        <div class="field">
+          <label for="target-input">お題（選択対象キーワード）</label>
+          <div class="row">
+            <input id="target-input" type="text" class="input" placeholder="例：信号機、猫、横断歩道..." />
+            <button id="btn-sample-target" type="button" class="btn btn-soft btn-sm">例を切替</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label class="check-row">
+            <input id="auto-switch-btn" type="checkbox" checked />
+            <span>タイル選択時にボタンを「スキップ」→「確認」へ自動切替</span>
+          </label>
+        </div>
+
+        <div class="field">
+          <label for="custom-privacy">規約テキスト (Privacy - Terms)</label>
+          <input id="custom-privacy" type="text" class="input" placeholder="言語に合わせて自動更新" />
+        </div>
+
+        <div class="field">
+          <label class="check-row">
+            <input id="keep-original-privacy" type="checkbox" />
+            <span>元画像の規約テキストをそのまま残す（上書きしない）</span>
+          </label>
+        </div>
+
+        <div class="sub-box">
+          <div class="slider-row">
+            <span>文字間隔</span>
+            <input id="letter-spacing-slider" type="range" min="-2" max="4" step="0.2" value="0" />
+            <div class="num-unit-wrap">
+              <input id="letter-spacing-num" type="number" min="-2" max="4" step="0.2" value="0.0" class="num-input" />
+              <span class="num-unit">px</span>
+            </div>
+          </div>
+        </div>
+
+        <details class="accordion">
+          <summary>見出し・説明文・ボタンを手動編集</summary>
+          <div class="accordion-body">
+            <div class="field">
+              <label for="custom-heading">メイン見出し（空欄で自動生成）</label>
+              <input id="custom-heading" type="text" class="input" placeholder="自動テンプレートを使用" />
+            </div>
+            <div class="field">
+              <label for="custom-subtitle">説明文（空欄で自動生成）</label>
+              <textarea id="custom-subtitle" class="textarea" placeholder="自動テンプレートを使用"></textarea>
+            </div>
+            <div class="field">
+              <label for="custom-button">ボタン文字（空欄で自動）</label>
+              <input id="custom-button" type="text" class="input" placeholder="自動" />
+            </div>
+            <div style="text-align:right; margin-top:8px;">
+              <button id="btn-reset-text" type="button" class="btn btn-secondary btn-sm">手動編集をリセット</button>
+            </div>
+          </div>
+        </details>
+      </section>
+
+      <!-- 3. グリッド・タイル画像設定 -->
+      <section class="panel">
+        <div class="panel-header">
+          <h2 class="panel-title">
+            <span class="step-badge">3</span>
+            グリッドと画像の設定
+          </h2>
+        </div>
+
+        <div class="grid-2" style="margin-bottom: 12px;">
+          <div class="field" style="margin-bottom:0;">
+            <label>グリッド分割</label>
+            <div class="segmented">
+              <button type="button" data-grid="3" class="grid-size-btn active">3 × 3</button>
+              <button type="button" data-grid="4" class="grid-size-btn">4 × 4</button>
+            </div>
+          </div>
+          <div class="field" style="margin-bottom:0;">
+            <label>画像モード</label>
+            <div class="segmented">
+              <button type="button" data-img-mode="single" class="img-mode-btn active">1枚分割</button>
+              <button type="button" data-img-mode="individual" class="img-mode-btn">個別タイル</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="sub-box" style="margin-top:0; margin-bottom:12px;">
+          <div class="slider-row">
+            <span>枠線の太さ</span>
+            <input id="grid-gap-slider" type="range" min="0" max="12" step="1" value="4" />
+            <div class="num-unit-wrap">
+              <input id="grid-gap-num" type="number" min="0" max="12" step="1" value="4" class="num-input" />
+              <span class="num-unit">px</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 1枚分割モード -->
+        <div id="single-mode-panel">
+          <div id="single-dropzone" class="native-file-box">
+            <p class="native-file-title">グリッドに配置する画像を選択（またはドロップ）</p>
+            <input id="single-file-input" type="file" class="native-file-input" />
+            <p class="native-file-hint">※すべてのファイルを選択可能にし、画像として自動検証します</p>
+          </div>
+
+          <!-- (b) 1枚分割モード用：画像直接貼り付け＆URLテキストボックス -->
+          <div class="paste-box-wrap">
+            <span class="paste-box-label">画像を直接貼り付け（長押し / Ctrl+V）または URL入力</span>
+            <div class="paste-box-row">
+              <div id="single-paste-box" class="paste-box" contenteditable="true" role="textbox" aria-label="1枚分割画像を直接貼り付けまたはURL入力" data-placeholder="ここに画像を貼り付け、または画像URLを入力..."></div>
+              <button id="btn-load-single-paste" type="button" class="btn btn-secondary btn-sm">読込</button>
+              <button id="btn-clear-single-paste" type="button" class="btn btn-secondary btn-sm">クリア</button>
+            </div>
+            <div id="single-paste-feedback" class="paste-feedback"></div>
+          </div>
+
+          <div id="single-load-status" class="status-box hidden"></div>
+
+          <div class="sub-box">
+            <div class="field" style="margin-bottom:10px;">
+              <label>表示フィットモード</label>
+              <div class="segmented segmented-3">
+                <button type="button" data-single-fit="fit" class="single-fit-btn">画面合わせ</button>
+                <button type="button" data-single-fit="free" class="single-fit-btn active">画面フリーモード</button>
+                <button type="button" data-single-fit="stretch" class="single-fit-btn">強制画面合わせ</button>
+              </div>
+            </div>
+
+            <div class="field" style="margin-bottom:10px;">
+              <label>余白の背景色（縮小・画面合わせ時）</label>
+              <div class="segmented segmented-3">
+                <button type="button" data-bg-fill="white" class="bg-fill-btn active">白</button>
+                <button type="button" data-bg-fill="black" class="bg-fill-btn">黒</button>
+                <button type="button" data-bg-fill="transparent" class="bg-fill-btn">透過</button>
+              </div>
+            </div>
+
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+              <span style="font-size:12px; font-weight:700; color:#1e293b;">ズーム（5%〜500%）・位置調整</span>
+              <button id="btn-reset-transform" type="button" class="btn btn-secondary btn-sm" style="padding:3px 8px; font-size:11px;">リセット</button>
+            </div>
+            <div class="slider-row">
+              <span>ズーム</span>
+              <input id="zoom-slider" type="range" min="5" max="500" step="1" value="100" />
+              <div class="num-unit-wrap">
+                <input id="zoom-num" type="number" min="5" max="500" step="1" value="100" class="num-input" />
+                <span class="num-unit">%</span>
+              </div>
+            </div>
+            <div class="quick-zoom-row">
+              <button type="button" class="quick-zoom-btn" data-zoom="5">5%</button>
+              <button type="button" class="quick-zoom-btn" data-zoom="25">25%</button>
+              <button type="button" class="quick-zoom-btn" data-zoom="50">50%</button>
+              <button type="button" class="quick-zoom-btn" data-zoom="100">100%</button>
+              <button type="button" class="quick-zoom-btn" data-zoom="200">200%</button>
+            </div>
+            <div class="slider-row">
+              <span>左右位置</span>
+              <input id="pan-x-slider" type="range" min="-100" max="100" step="1" value="0" />
+              <div class="num-unit-wrap">
+                <input id="pan-x-num" type="number" min="-100" max="100" step="1" value="0" class="num-input" />
+                <span class="num-unit">%</span>
+              </div>
+            </div>
+            <div class="slider-row">
+              <span>上下位置</span>
+              <input id="pan-y-slider" type="range" min="-100" max="100" step="1" value="0" />
+              <div class="num-unit-wrap">
+                <input id="pan-y-num" type="number" min="-100" max="100" step="1" value="0" class="num-input" />
+                <span class="num-unit">%</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 個別タイルモード -->
+        <div id="individual-mode-panel" class="hidden">
+          <div class="field" style="margin-bottom:10px;">
+            <label>タイル画像の表示方式</label>
+            <div class="segmented segmented-3">
+              <button type="button" data-tile-fit="cover" class="tile-fit-btn active">中央トリミング</button>
+              <button type="button" data-tile-fit="contain" class="tile-fit-btn">画面合わせ</button>
+              <button type="button" data-tile-fit="stretch" class="tile-fit-btn">強制画面合わせ</button>
+            </div>
+          </div>
+
+          <div class="native-file-box" style="margin-bottom:8px;">
+            <p class="native-file-title">複数画像を一括アップロード</p>
+            <input id="bulk-file-input" type="file" multiple class="native-file-input" />
+          </div>
+
+          <!-- (c) 個別タイルモード用：貼り付け先指定＋画像直接貼り付けテキストボックス -->
+          <div class="sub-box" style="margin-top:8px; margin-bottom:10px;">
+            <div class="field" style="margin-bottom:8px;">
+              <label for="tile-paste-target">貼り付け先タイル</label>
+              <select id="tile-paste-target" class="select"></select>
+            </div>
+            <div class="paste-box-wrap" style="margin-top:0;">
+              <span class="paste-box-label">タイルへ画像を直接貼り付け（長押し / Ctrl+V）または URL入力</span>
+              <div class="paste-box-row">
+                <div id="tile-paste-box" class="paste-box" contenteditable="true" role="textbox" aria-label="個別タイルへ画像を直接貼り付けまたはURL入力" data-placeholder="ここに画像を貼り付け、または画像URLを入力..."></div>
+                <button id="btn-load-tile-paste" type="button" class="btn btn-secondary btn-sm">読込</button>
+                <button id="btn-clear-tile-paste" type="button" class="btn btn-secondary btn-sm">クリア</button>
+              </div>
+              <div id="tile-paste-feedback" class="paste-feedback"></div>
+            </div>
+          </div>
+
+          <div class="row" style="justify-content: space-between;">
+            <span style="font-size:11px; color:var(--text-muted);">各スロットのボタンから個別設定も可能</span>
+            <button id="btn-clear-all-tiles" type="button" class="btn btn-danger-soft btn-sm">全クリア</button>
+          </div>
+          <div id="tile-slots" class="tile-slots"></div>
+        </div>
+      </section>
+
+      <!-- 4. カラー設定 -->
+      <section class="panel">
+        <div class="panel-header">
+          <h2 class="panel-title">
+            <span class="step-badge">4</span>
+            ヘッダー・ボタン色設定
+          </h2>
+        </div>
+        <div class="color-row">
+          <div class="color-input-wrap">
+            <input id="theme-color" type="color" value="#1673e6" />
+            <span id="theme-color-hex" style="font-family:monospace; font-size:12px; color:#475569;">#1673E6</span>
+          </div>
+          <div class="swatches">
+            <button type="button" class="swatch" data-color="#1673e6" style="background:#1673e6;" title="標準ブルー"></button>
+            <button type="button" class="swatch" data-color="#0f9d58" style="background:#0f9d58;" title="グリーン"></button>
+            <button type="button" class="swatch" data-color="#d93025" style="background:#d93025;" title="レッド"></button>
+            <button type="button" class="swatch" data-color="#7c3aed" style="background:#7c3aed;" title="パープル"></button>
+            <button type="button" class="swatch" data-color="#1e293b" style="background:#1e293b;" title="ダーク"></button>
+          </div>
+        </div>
+      </section>
+
+    </div>
+
+    <!-- 右カラム：ライブCanvasプレビュー＆書き出し -->
+    <section class="preview-column">
+      <div class="preview-toolbar">
+        <span class="preview-status">
+          <span class="status-dot"></span>
+          ライブプレビュー（タイルをクリックで選択）
+        </span>
+        <button id="btn-clear-selection" type="button" class="btn btn-secondary btn-sm">選択を全解除</button>
+      </div>
+
+      <div class="canvas-stage">
+        <canvas id="preview-canvas" width="900" height="1200"></canvas>
+      </div>
+
+      <div class="export-bar">
+        <button id="btn-download-png" type="button" class="btn btn-primary">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+            <polyline points="7 10 12 15 17 10" />
+            <line x1="12" y1="15" x2="12" y2="3" />
+          </svg>
+          PNGをダウンロード
+        </button>
+        <button id="btn-copy-png" type="button" class="btn btn-secondary">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+          </svg>
+          画像をクリップボードにコピー
+        </button>
+      </div>
+    </section>
+  </main>
+
+  <!-- トースト通知 -->
+  <div id="toast">完了しました</div>
+
+  <script>
+    /**
+     * 全16言語のreCAPTCHA風テキストテンプレート定義
+     */
+    const LANGUAGES = [
+      {
+        code: 'ja',
+        name: '日本語 (Japanese)',
+        rtl: false,
+        samples: ['信号機', '横断歩道', 'バス', '猫', '自転車'],
+        heading: (t) => `${t || ''}を選択してください`,
+        subtitle: (t) => `${t || ''}が写っているタイルをすべて選択してください。一致する画像がない場合は、[スキップ]をクリックしてください。`,
+        verify: '確認',
+        skip: 'スキップ',
+        privacy: 'プライバシー - 利用規約'
+      },
+      {
+        code: 'en',
+        name: '英語 (English)',
+        rtl: false,
+        samples: ['traffic lights', 'crosswalks', 'buses', 'bicycles', 'cats'],
+        heading: (t) => `Select all images with ${t || '...'}`,
+        subtitle: (t) => `Select all squares with ${t || '...'}. If there are none, click skip.`,
+        verify: 'VERIFY',
+        skip: 'SKIP',
+        privacy: 'Privacy - Terms'
+      },
+      {
+        code: 'ru',
+        name: 'ロシア語 (Русский)',
+        rtl: false,
+        samples: ['светофоры', 'пешеходные переходы', 'автобусы', 'велосипеды', 'кошки'],
+        heading: (t) => `Выберите все изображения, где есть ${t || '...'}`,
+        subtitle: (t) => `Выберите все квадраты, на которых изображены ${t || '...'}. Если их нет, нажмите «Пропустить».`,
+        verify: 'ПОДТВЕРДИТЬ',
+        skip: 'ПРОПУСТИТЬ',
+        privacy: 'Конфиденциальность - Условия'
+      },
+      {
+        code: 'zh-CN',
+        name: '中国語・簡体字 (简体中文)',
+        rtl: false,
+        samples: ['红绿灯', '斑马线', '公交车', '自行车', '猫'],
+        heading: (t) => `请选择包含${t || '…'}的所有图片`,
+        subtitle: (t) => `请选择所有包含${t || '…'}的图块。如果没有符合条件的图片，请点击“跳过”。`,
+        verify: '验证',
+        skip: '跳过',
+        privacy: '隐私权 - 条款'
+      },
+      {
+        code: 'zh-TW',
+        name: '中国語・繁体字 (繁體中文)',
+        rtl: false,
+        samples: ['紅綠燈', '斑馬線', '公車', '腳踏車', '貓'],
+        heading: (t) => `請選取所有包含「${t || '…'}」的圖片`,
+        subtitle: (t) => `請選取所有包含「${t || '…'}」的方塊。如果沒有符合的圖片，請按一下「略過」。`,
+        verify: '驗證',
+        skip: '略過',
+        privacy: '隱私權 - 條款'
+      },
+      {
+        code: 'hi',
+        name: 'ヒンディー語 (हिन्दी)',
+        rtl: false,
+        samples: ['ट्रैफ़िक लाइट', 'ज़ेबरा क्रॉसिंग', 'बसें', 'साइकिल', 'बिल्लियाँ'],
+        heading: (t) => `${t || '...'} वाली सभी छवियाँ चुनें`,
+        subtitle: (t) => `${t || '...'} वाले सभी वर्ग चुनें। यदि कोई नहीं है, तो छोड़ें पर क्लिक करें।`,
+        verify: 'सत्यापित करें',
+        skip: 'छोड़ें',
+        privacy: 'गोपनीयता - शर्तें'
+      },
+      {
+        code: 'th',
+        name: 'タイ語 (ไทย)',
+        rtl: false,
+        samples: ['สัญญาณไฟจราจร', 'ทางม้าลาย', 'รถประจำทาง', 'จักรยาน', 'แมว'],
+        heading: (t) => `เลือกรูปภาพทั้งหมดที่มี${t || '...'}`,
+        subtitle: (t) => `เลือกสี่เหลี่ยมทั้งหมดที่มี${t || '...'} หากไม่มี ให้คลิกข้าม`,
+        verify: 'ยืนยัน',
+        skip: 'ข้าม',
+        privacy: 'ความเป็นส่วนตัว - ข้อกำหนด'
+      },
+      {
+        code: 'vi',
+        name: 'ベトナム語 (Tiếng Việt)',
+        rtl: false,
+        samples: ['đèn giao thông', 'vạch qua đường', 'xe buýt', 'xe đạp', 'mèo'],
+        heading: (t) => `Chọn tất cả hình ảnh có ${t || '...'}`,
+        subtitle: (t) => `Chọn tất cả các ô có ${t || '...'}. Nếu không có hình nào, hãy nhấp vào bỏ qua.`,
+        verify: 'XÁC MINH',
+        skip: 'BỎ QUA',
+        privacy: 'Bảo mật - Điều khoản'
+      },
+      {
+        code: 'ko',
+        name: '韓国語 (한국어)',
+        rtl: false,
+        samples: ['신호등', '횡단보도', '버스', '자전거', '고양이'],
+        heading: (t) => `${t || '...'}이(가) 있는 이미지를 모두 선택하세요`,
+        subtitle: (t) => `${t || '...'}이(가) 포함된 타일을 모두 선택하세요. 일치하는 이미지가 없으면 [건너뛰기]를 클릭하세요.`,
+        verify: '확인',
+        skip: '건너뛰기',
+        privacy: '개인정보 보호 - 약관'
+      },
+      {
+        code: 'es',
+        name: 'スペイン語 (Español)',
+        rtl: false,
+        samples: ['semáforos', 'pasos de peatones', 'autobuses', 'bicicletas', 'gatos'],
+        heading: (t) => `Selecciona todas las imágenes con ${t || '...'}`,
+        subtitle: (t) => `Selecciona todos los cuadros con ${t || '...'}. Si no hay ninguno, haz clic en omitir.`,
+        verify: 'VERIFICAR',
+        skip: 'OMITIR',
+        privacy: 'Privacidad - Condiciones'
+      },
+      {
+        code: 'fr',
+        name: 'フランス語 (Français)',
+        rtl: false,
+        samples: ['des feux de circulation', 'des passages piétons', 'des bus', 'des vélos', 'des chats'],
+        heading: (t) => `Sélectionnez toutes les images montrant ${t || '...'}`,
+        subtitle: (t) => `Sélectionnez tous les carrés contenant ${t || '...'}. S'il n'y en a aucun, cliquez sur Ignorer.`,
+        verify: 'VALIDER',
+        skip: 'IGNORER',
+        privacy: 'Confidentialité - Conditions'
+      },
+      {
+        code: 'de',
+        name: 'ドイツ語 (Deutsch)',
+        rtl: false,
+        samples: ['Ampeln', 'Fußgängerüberwegen', 'Bussen', 'Fahrrädern', 'Katzen'],
+        heading: (t) => `Wählen Sie alle Bilder mit ${t || '...'} aus`,
+        subtitle: (t) => `Wählen Sie alle Quadrate mit ${t || '...'} aus. Falls keine vorhanden sind, klicken Sie auf Überspringen.`,
+        verify: 'BESTÄTIGEN',
+        skip: 'ÜBERSPRINGEN',
+        privacy: 'Datenschutz - Nutzungsbedingungen'
+      },
+      {
+        code: 'pt',
+        name: 'ポルトガル語 (Português)',
+        rtl: false,
+        samples: ['semáforos', 'faixas de pedestres', 'ônibus', 'bicicletas', 'gatos'],
+        heading: (t) => `Selecione todas as imagens com ${t || '...'}`,
+        subtitle: (t) => `Selecione todos os quadrados com ${t || '...'}. Se não houver nenhum, clique em pular.`,
+        verify: 'VERIFICAR',
+        skip: 'PULAR',
+        privacy: 'Privacidade - Termos'
+      },
+      {
+        code: 'it',
+        name: 'イタリア語 (Italiano)',
+        rtl: false,
+        samples: ['semafori', 'strisce pedonali', 'autobus', 'biciclette', 'gatti'],
+        heading: (t) => `Seleziona tutte le immagini con ${t || '...'}`,
+        subtitle: (t) => `Seleziona tutti i riquadri con ${t || '...'}. Se non ce ne sono, fai clic su Salta.`,
+        verify: 'VERIFICA',
+        skip: 'SALTA',
+        privacy: 'Privacy - Termini'
+      },
+      {
+        code: 'id',
+        name: 'インドネシア語 (Bahasa Indonesia)',
+        rtl: false,
+        samples: ['lampu lalu lintas', 'zebra cross', 'bus', 'sepeda', 'kucing'],
+        heading: (t) => `Pilih semua gambar yang memuat ${t || '...'}`,
+        subtitle: (t) => `Pilih semua kotak yang memuat ${t || '...'}. Jika tidak ada, klik lewati.`,
+        verify: 'VERIFIKASI',
+        skip: 'LEWATI',
+        privacy: 'Privasi - Persyaratan'
+      },
+      {
+        code: 'ar',
+        name: 'アラビア語 (العربية)',
+        rtl: true,
+        samples: ['إشارات مرور', 'ممرات مشاة', 'حافلات', 'دراجات', 'قطط'],
+        heading: (t) => `اختر جميع الصور التي تحتوي على ${t || '...'}`,
+        subtitle: (t) => `اختر جميع المربعات التي تحتوي على ${t || '...'}. إذا لم يكن هناك أي منها، انقر فوق تخطي.`,
+        verify: 'تحقق',
+        skip: 'تخطي',
+        privacy: 'الخصوصية - البنود'
+      }
+    ];
+
+    const FONT_STACK = "'Noto Sans', 'Noto Sans JP', 'Noto Sans SC', 'Noto Sans TC', 'Noto Sans KR', 'Noto Sans Devanagari', 'Noto Sans Thai', 'Noto Sans Arabic', sans-serif";
+
+    /**
+     * アプリケーション状態
+     */
+    const state = {
+      templateImage: null,
+      templateHeaderMode: 'overwrite', // 'overwrite' | 'fill-blanks'
+      // テンプレート座標（キャンバス幅・高さに対する割合 0〜1）
+      regions: {
+        header: { top: 0.041, bottom: 0.212, left: 0.084, right: 0.916 },
+        grid: { top: 0.220, bottom: 0.832, left: 0.085, right: 0.915 },
+        button: { top: 0.855, bottom: 0.915, left: 0.723, right: 0.911 },
+        privacy: { top: 0.9455, bottom: 0.965, left: 0.55, right: 0.915 }
+      },
+      // 空欄差し込みモードの座標・サイズ（900x1200基準）
+      blanks: {
+        hx: 28.5,
+        hy: 10.2,
+        hSize: 40,
+        sx: 20.8,
+        sy: 14.3,
+        sSize: 22
+      },
+      // 言語・テキスト
+      langCode: 'ja',
+      target: '信号機',
+      autoSwitchBtn: true,
+      keepOriginalPrivacy: false, // デフォルトOFF（選択言語の規約テキストを自動表示）
+      letterSpacing: 0,
+      customHeading: '',
+      customSubtitle: '',
+      customButton: '',
+      customPrivacy: '',
+      // デザイン
+      themeColor: '#1673e6',
+      // グリッド・画像
+      gridSize: 3, // 3 or 4
+      gridGap: 4,
+      imageMode: 'single', // 'single' | 'individual'
+      singleFitMode: 'free', // 'fit' | 'free' | 'stretch'
+      bgFillMode: 'white', // 'white' | 'black' | 'transparent'
+      tileFitMode: 'cover', // 'cover' | 'contain' | 'stretch'
+      singleImage: null,
+      zoom: 100,
+      panX: 0,
+      panY: 0,
+      tileImages: Array(16).fill(null),
+      selectedTiles: new Set()
+    };
+
+    const canvas = document.getElementById('preview-canvas');
+    const ctx = canvas.getContext('2d');
+
+    const el = {
+      templateDropzone: document.getElementById('template-dropzone'),
+      templateFileInput: document.getElementById('template-file-input'),
+      templatePasteBox: document.getElementById('template-paste-box'),
+      templatePasteFeedback: document.getElementById('template-paste-feedback'),
+      templateLoadStatus: document.getElementById('template-load-status'),
+      templateStatusBadge: document.getElementById('template-status-badge'),
+      templateLoadedControls: document.getElementById('template-loaded-controls'),
+      templateInfoText: document.getElementById('template-info-text'),
+      blankAdjustBox: document.getElementById('blank-adjust-box'),
+      langSelect: document.getElementById('lang-select'),
+      targetInput: document.getElementById('target-input'),
+      rtlBadge: document.getElementById('rtl-badge'),
+      autoSwitchBtn: document.getElementById('auto-switch-btn'),
+      keepOriginalPrivacy: document.getElementById('keep-original-privacy'),
+      customHeading: document.getElementById('custom-heading'),
+      customSubtitle: document.getElementById('custom-subtitle'),
+      customButton: document.getElementById('custom-button'),
+      customPrivacy: document.getElementById('custom-privacy'),
+      themeColor: document.getElementById('theme-color'),
+      themeColorHex: document.getElementById('theme-color-hex'),
+      singleModePanel: document.getElementById('single-mode-panel'),
+      individualModePanel: document.getElementById('individual-mode-panel'),
+      singleDropzone: document.getElementById('single-dropzone'),
+      singleFileInput: document.getElementById('single-file-input'),
+      singlePasteBox: document.getElementById('single-paste-box'),
+      singlePasteFeedback: document.getElementById('single-paste-feedback'),
+      singleLoadStatus: document.getElementById('single-load-status'),
+      bulkFileInput: document.getElementById('bulk-file-input'),
+      tilePasteTarget: document.getElementById('tile-paste-target'),
+      tilePasteBox: document.getElementById('tile-paste-box'),
+      tilePasteFeedback: document.getElementById('tile-paste-feedback'),
+      tileSlots: document.getElementById('tile-slots'),
+      toast: document.getElementById('toast')
+    };
+
+    let toastTimer = null;
+    function showToast(msg) {
+      el.toast.textContent = msg;
+      el.toast.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.toast.classList.remove('show'), 2600);
+    }
+
+    function setStatus(targetEl, type, message) {
+      targetEl.classList.remove('hidden', 'loading', 'success', 'error');
+      if (type) targetEl.classList.add(type);
+      targetEl.textContent = message;
+    }
+
+    function getCurrentLang() {
+      return LANGUAGES.find(l => l.code === state.langCode) || LANGUAGES[0];
+    }
+
+    /**
+     * 3段フォールバック画像ローダー（FileReader → URL.createObjectURL → createImageBitmap）
+     */
+    async function loadImageFromFile(file) {
+      if (!file) throw new Error('ファイルが選択されていません');
+
+      // 1段目: FileReader
+      try {
+        const dataUrl = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result);
+          reader.onerror = () => reject(new Error('FileReader読み込みエラー'));
+          reader.readAsDataURL(file);
+        });
+        const img = await loadImageFromUrl(dataUrl);
+        return img;
+      } catch (err1) {
+        console.warn('FileReader fallback:', err1);
+      }
+
+      // 2段目: URL.createObjectURL
+      try {
+        const objUrl = URL.createObjectURL(file);
+        const img = await loadImageFromUrl(objUrl);
+        return img;
+      } catch (err2) {
+        console.warn('ObjectURL fallback:', err2);
+      }
+
+      // 3段目: createImageBitmap
+      if (typeof createImageBitmap === 'function') {
+        try {
+          const bitmap = await createImageBitmap(file);
+          const off = document.createElement('canvas');
+          off.width = bitmap.width;
+          off.height = bitmap.height;
+          off.getContext('2d').drawImage(bitmap, 0, 0);
+          const pngUrl = off.toDataURL('image/png');
+          const img = await loadImageFromUrl(pngUrl);
+          return img;
+        } catch (err3) {
+          console.warn('ImageBitmap fallback:', err3);
+        }
+      }
+
+      throw new Error('画像ファイルとして読み込めませんでした（対応形式：PNG/JPEG/WebP/GIF等）');
+    }
+
+    /**
+     * URL / Data URL からの画像読み込み
+     */
+    function loadImageFromUrl(url) {
+      return new Promise((resolve, reject) => {
+        if (!url || typeof url !== 'string') {
+          reject(new Error('URLが空です'));
+          return;
+        }
+        const img = new Image();
+        if (!url.startsWith('data:') && !url.startsWith('blob:')) {
+          img.crossOrigin = 'anonymous';
+        }
+        img.onload = () => {
+          if (img.naturalWidth > 0 && img.naturalHeight > 0) {
+            resolve(img);
+          } else {
+            reject(new Error('画像サイズが0です'));
+          }
+        };
+        img.onerror = () => reject(new Error('画像の読み込みに失敗しました（URLまたはCORS制限を確認してください）'));
+        img.src = url;
+      });
+    }
+
+    /**
+     * ネイティブ <input type="file"> に安全に change イベントを紐付け（再選択可能にリセット）
+     */
+    function bindSafeFileInput(inputEl, handler, multiple = false) {
+      inputEl.addEventListener('change', async (e) => {
+        const files = e.target.files ? Array.from(e.target.files) : [];
+        if (files.length === 0) return;
+        try {
+          if (multiple) {
+            await handler(files);
+          } else {
+            await handler(files[0]);
+          }
+        } finally {
+          inputEl.value = '';
+        }
+      });
+    }
+
+    /**
+     * テンプレート画像のヘッダー青色を自動サンプリング
+     */
+    function sampleHeaderColor(img) {
+      try {
+        const c = document.createElement('canvas');
+        c.width = 100;
+        c.height = 100;
+        const cctx = c.getContext('2d');
+        cctx.drawImage(img, 0, 0, 100, 100);
+        const pixel = cctx.getImageData(12, 6, 1, 1).data;
+        if (pixel[3] < 200) return '#1673e6';
+        const toHex = (v) => v.toString(16).padStart(2, '0');
+        return `#${toHex(pixel[0])}${toHex(pixel[1])}${toHex(pixel[2])}`;
+      } catch (e) {
+        return '#1673e6';
+      }
+    }
+
+    /**
+     * テキストの折り返し（英語・ロシア語等のスペース区切り言語は単語単位ワードラップ対応）
+     */
+    function wrapTextLines(context, text, maxWidth, langCode) {
+      if (!text) return [''];
+      const isSpaceDelimited = !['ja', 'zh-CN', 'zh-TW', 'th'].includes(langCode);
+      const lines = [];
+      const paragraphs = String(text).split(/\r?\n/);
+
+      for (const para of paragraphs) {
+        if (!para) {
+          lines.push('');
+          continue;
+        }
+        if (isSpaceDelimited && para.includes(' ')) {
+          const words = para.split(' ');
+          let current = '';
+          for (const word of words) {
+            const test = current ? `${current} ${word}` : word;
+            if (context.measureText(test).width <= maxWidth) {
+              current = test;
+            } else {
+              if (current) lines.push(current);
+              if (context.measureText(word).width > maxWidth) {
+                let chunk = '';
+                for (const ch of Array.from(word)) {
+                  if (context.measureText(chunk + ch).width > maxWidth && chunk) {
+                    lines.push(chunk);
+                    chunk = ch;
+                  } else {
+                    chunk += ch;
+                  }
+                }
+                current = chunk;
+              } else {
+                current = word;
+              }
+            }
+          }
+          if (current) lines.push(current);
+        } else {
+          let current = '';
+          for (const ch of Array.from(para)) {
+            if (context.measureText(current + ch).width > maxWidth && current) {
+              lines.push(current);
+              current = ch;
+            } else {
+              current += ch;
+            }
+          }
+          if (current) lines.push(current);
+        }
+      }
+      return lines;
+    }
+
+    /**
+     * デモ用サンプルシーン画像（信号機と街並み）をCanvasで生成
+     */
+    function createDemoSceneImage() {
+      const c = document.createElement('canvas');
+      c.width = 900;
+      c.height = 900;
+      const g = c.getContext('2d');
+
+      // 空グラデーション
+      const sky = g.createLinearGradient(0, 0, 0, 560);
+      sky.addColorStop(0, '#38bdf8');
+      sky.addColorStop(1, '#e0f2fe');
+      g.fillStyle = sky;
+      g.fillRect(0, 0, 900, 900);
+
+      // ビル群
+      g.fillStyle = '#94a3b8';
+      g.fillRect(40, 260, 180, 420);
+      g.fillStyle = '#64748b';
+      g.fillRect(200, 320, 160, 360);
+      g.fillStyle = '#cbd5e1';
+      g.fillRect(580, 240, 220, 440);
+      g.fillStyle = '#94a3b8';
+      g.fillRect(740, 340, 140, 340);
+
+      // 道路と横断歩道
+      g.fillStyle = '#334155';
+      g.fillRect(0, 620, 900, 280);
+      g.fillStyle = '#f8fafc';
+      for (let x = 60; x < 840; x += 110) {
+        g.fillRect(x, 700, 62, 130);
+      }
+
+      // 信号機のポール
+      g.fillStyle = '#475569';
+      g.fillRect(438, 120, 26, 540);
+      g.fillRect(360, 190, 180, 18);
+
+      // 信号機本体（上部中央タイル付近に配置）
+      g.fillStyle = '#1e293b';
+      g.beginPath();
+      g.roundRect(390, 90, 120, 290, 22);
+      g.fill();
+
+      // 赤・黄・青ランプ
+      const lights = [
+        { y: 150, color: '#ef4444' },
+        { y: 235, color: '#facc15' },
+        { y: 320, color: '#22c55e' }
+      ];
+      lights.forEach(l => {
+        g.fillStyle = l.color;
+        g.beginPath();
+        g.arc(450, l.y, 32, 0, Math.PI * 2);
+        g.fill();
+      });
+
+      const img = new Image();
+      img.src = c.toDataURL('image/png');
+      return img;
+    }
+
+    /**
+     * 画像を指定矩形にフィット方式（cover / contain / stretch）で描画
+     */
+    function drawImageWithFit(context, img, dx, dy, dw, dh, fitMode = 'cover', bgFillMode = 'white') {
+      const iw = img.naturalWidth || img.width;
+      const ih = img.naturalHeight || img.height;
+      if (!iw || !ih) return;
+
+      if (bgFillMode === 'white') {
+        context.fillStyle = '#ffffff';
+        context.fillRect(dx, dy, dw, dh);
+      } else if (bgFillMode === 'black') {
+        context.fillStyle = '#000000';
+        context.fillRect(dx, dy, dw, dh);
+      }
+
+      if (fitMode === 'stretch') {
+        context.drawImage(img, 0, 0, iw, ih, dx, dy, dw, dh);
+        return;
+      }
+
+      if (fitMode === 'contain') {
+        const r = Math.min(dw / iw, dh / ih);
+        const rw = iw * r;
+        const rh = ih * r;
+        const rx = dx + (dw - rw) / 2;
+        const ry = dy + (dh - rh) / 2;
+        context.drawImage(img, 0, 0, iw, ih, rx, ry, rw, rh);
+        return;
+      }
+
+      // デフォルト: cover（中央トリミング）
+      const r = Math.max(dw / iw, dh / ih);
+      const sw = dw / r;
+      const sh = dh / r;
+      const sx = (iw - sw) / 2;
+      const sy = (ih - sh) / 2;
+      context.drawImage(img, sx, sy, sw, sh, dx, dy, dw, dh);
+    }
+
+    /**
+     * 標準レプリカテンプレートの描画（未アップロード時：高精細 3:4 = 900x1200）
+     */
+    function drawBuiltInTemplate(W, H) {
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, W, H);
+
+      // 外側白カード＋ドロップシャドウ
+      const cardX = W * 0.071;
+      const cardY = H * 0.031;
+      const cardW = W * 0.858;
+      const cardH = H * 0.937;
+      const cardR = W * 0.028;
+
+      ctx.save();
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.16)';
+      ctx.shadowBlur = W * 0.024;
+      ctx.shadowOffsetX = 0;
+      ctx.shadowOffsetY = W * 0.008;
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.roundRect(cardX, cardY, cardW, cardH, cardR);
+      ctx.fill();
+      ctx.restore();
+
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = Math.max(1.5, W * 0.002);
+      ctx.beginPath();
+      ctx.roundRect(cardX, cardY, cardW, cardH, cardR);
+      ctx.stroke();
+
+      // 上部青ヘッダー
+      const hr = state.regions.header;
+      const hx = W * hr.left;
+      const hy = H * hr.top;
+      const hw = W * (hr.right - hr.left);
+      const hh = H * (hr.bottom - hr.top);
+
+      ctx.fillStyle = state.themeColor;
+      ctx.beginPath();
+      ctx.roundRect(hx, hy, hw, hh, [W * 0.02, W * 0.02, 0, 0]);
+      ctx.fill();
+
+      // グリッド下部の区切り線
+      const divY = H * 0.843;
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.lineWidth = Math.max(1, W * 0.0015);
+      ctx.beginPath();
+      ctx.moveTo(cardX, divY);
+      ctx.lineTo(cardX + cardW, divY);
+      ctx.stroke();
+
+      // フッター左：3アイコン（更新・ヘッドホン・インフォ）
+      const iconY = H * 0.886;
+      const iconR = W * 0.019;
+      ctx.strokeStyle = '#666666';
+      ctx.fillStyle = '#666666';
+      ctx.lineWidth = W * 0.005;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+
+      // 1. 更新
+      const rx = W * 0.128;
+      ctx.beginPath();
+      ctx.arc(rx, iconY, iconR, 0.25 * Math.PI, 1.85 * Math.PI);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(rx + iconR * 0.95, iconY - iconR * 0.95);
+      ctx.lineTo(rx + iconR * 0.95, iconY - iconR * 0.25);
+      ctx.lineTo(rx + iconR * 0.25, iconY - iconR * 0.25);
+      ctx.stroke();
+
+      // 2. ヘッドホン
+      const hpx = W * 0.212;
+      ctx.beginPath();
+      ctx.arc(hpx, iconY, iconR * 0.95, Math.PI, 0);
+      ctx.stroke();
+      ctx.fillRect(hpx - iconR * 1.1, iconY - 1, iconR * 0.55, iconR * 0.95);
+      ctx.fillRect(hpx + iconR * 0.55, iconY - 1, iconR * 0.55, iconR * 0.95);
+
+      // 3. インフォ
+      const ix = W * 0.296;
+      ctx.beginPath();
+      ctx.arc(ix, iconY, iconR * 1.05, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(ix, iconY - iconR * 0.15);
+      ctx.lineTo(ix, iconY + iconR * 0.52);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(ix, iconY - iconR * 0.5, iconR * 0.15, 0, Math.PI * 2);
+      ctx.fill();
+
+      // フッター右：青ボタン
+      const br = state.regions.button;
+      const bx = W * br.left;
+      const by = H * br.top;
+      const bw = W * (br.right - br.left);
+      const bh = H * (br.bottom - br.top);
+
+      ctx.fillStyle = state.themeColor;
+      ctx.beginPath();
+      ctx.roundRect(bx, by, bw, bh, W * 0.012);
+      ctx.fill();
+
+      // reCAPTCHAロゴ＋3色回転円弧マーク（Y = 92.0%〜94.3%に配置）
+      const logoY = H * 0.9315;
+      const logoRightX = W * 0.908;
+      ctx.fillStyle = '#555555';
+      ctx.font = `500 ${Math.round(W * 0.019)}px ${FONT_STACK}`;
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('reCAPTCHA', logoRightX, logoY);
+
+      const markX = logoRightX - ctx.measureText('reCAPTCHA').width - W * 0.022;
+      const markR = W * 0.0115;
+      ctx.save();
+      ctx.lineWidth = Math.max(2, W * 0.0042);
+      ctx.lineCap = 'butt';
+      // 青（上側）
+      ctx.strokeStyle = '#1c3aa9';
+      ctx.beginPath();
+      ctx.arc(markX, logoY, markR, -Math.PI * 0.85, -Math.PI * 0.1);
+      ctx.stroke();
+      // 水色（右下側）
+      ctx.strokeStyle = '#4285f4';
+      ctx.beginPath();
+      ctx.arc(markX, logoY, markR, Math.PI * 0.05, Math.PI * 0.75);
+      ctx.stroke();
+      // グレー（左下側）
+      ctx.strokeStyle = '#ababab';
+      ctx.beginPath();
+      ctx.arc(markX, logoY, markR, Math.PI * 0.9, Math.PI * 1.12);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    /**
+     * メインCanvas描画関数
+     */
+    function renderCanvas() {
+      let W = 900;
+      let H = 1200;
+      if (state.templateImage) {
+        W = state.templateImage.naturalWidth;
+        H = state.templateImage.naturalHeight;
+      }
+
+      if (canvas.width !== W || canvas.height !== H) {
+        canvas.width = W;
+        canvas.height = H;
+      }
+
+      ctx.clearRect(0, 0, W, H);
+
+      // 1. ベースレイヤー描画
+      if (state.templateImage) {
+        ctx.drawImage(state.templateImage, 0, 0, W, H);
+      } else {
+        drawBuiltInTemplate(W, H);
+      }
+
+      const lang = getCurrentLang();
+      const target = state.target.trim();
+      const headingText = state.customHeading.trim() || lang.heading(target);
+      const subtitleText = state.customSubtitle.trim() || lang.subtitle(target);
+      const autoBtnText = state.autoSwitchBtn
+        ? (state.selectedTiles.size > 0 ? lang.verify : lang.skip)
+        : lang.verify;
+      const btnText = state.customButton.trim() || autoBtnText;
+      const privacyText = state.customPrivacy.trim() || lang.privacy;
+
+      // 2. ヘッダー＆フッターテキスト描画
+      const useFillBlanks = Boolean(state.templateImage && state.templateHeaderMode === 'fill-blanks');
+      const scaleFactor = W / 900;
+
+      if ('letterSpacing' in ctx) {
+        ctx.letterSpacing = `${(state.letterSpacing * scaleFactor).toFixed(2)}px`;
+      }
+
+      if (useFillBlanks) {
+        // 空欄差し込みモード：元テンプレートの日本語テキストを残し、2箇所の空欄にお題だけを描画
+        ctx.fillStyle = '#ffffff';
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'middle';
+
+        ctx.font = `700 ${Math.round(state.blanks.hSize * scaleFactor)}px ${FONT_STACK}`;
+        ctx.fillText(target, W * (state.blanks.hx / 100), H * (state.blanks.hy / 100));
+
+        ctx.font = `400 ${Math.round(state.blanks.sSize * scaleFactor)}px ${FONT_STACK}`;
+        ctx.fillText(target, W * (state.blanks.sx / 100), H * (state.blanks.sy / 100));
+      } else {
+        // 多言語上書きモード（または標準レプリカ）
+        const hr = state.regions.header;
+        const hx = W * hr.left;
+        const hy = H * hr.top;
+        const hw = W * (hr.right - hr.left);
+        const hh = H * (hr.bottom - hr.top);
+
+        if (state.templateImage) {
+          ctx.fillStyle = state.themeColor;
+          ctx.beginPath();
+          ctx.roundRect(hx + W * 0.008, hy + H * 0.008, hw - W * 0.016, hh - H * 0.014, [W * 0.014, W * 0.014, 0, 0]);
+          ctx.fill();
+        }
+
+        const padX = hw * 0.06;
+        const textMaxW = hw - padX * 2;
+        const headingFontSize = Math.round(W * 0.044);
+        const subFontSize = Math.round(W * 0.025);
+
+        ctx.fillStyle = '#ffffff';
+        ctx.textBaseline = 'top';
+        ctx.textAlign = lang.rtl ? 'right' : 'left';
+        if (ctx.direction !== undefined) ctx.direction = lang.rtl ? 'rtl' : 'ltr';
+
+        const tx = lang.rtl ? (hx + hw - padX) : (hx + padX);
+
+        ctx.font = `700 ${headingFontSize}px ${FONT_STACK}`;
+        const hLines = wrapTextLines(ctx, headingText, textMaxW, lang.code);
+        const hLineHeight = headingFontSize * 1.25;
+
+        ctx.font = `400 ${subFontSize}px ${FONT_STACK}`;
+        const sLines = wrapTextLines(ctx, subtitleText, textMaxW, lang.code);
+        const sLineHeight = subFontSize * 1.38;
+
+        const totalTextH = hLines.length * hLineHeight + H * 0.01 + sLines.length * sLineHeight;
+        let curY = hy + Math.max(H * 0.018, (hh - totalTextH) / 2);
+
+        ctx.font = `700 ${headingFontSize}px ${FONT_STACK}`;
+        hLines.forEach(line => {
+          ctx.fillText(line, tx, curY);
+          curY += hLineHeight;
+        });
+
+        curY += H * 0.01;
+        ctx.font = `400 ${subFontSize}px ${FONT_STACK}`;
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.96)';
+        sLines.forEach(line => {
+          ctx.fillText(line, tx, curY);
+          curY += sLineHeight;
+        });
+
+        if (ctx.direction !== undefined) ctx.direction = 'ltr';
+
+        // 右下ボタンのマスク＆描画（Y = 85.5%〜91.5%に厳密限定）
+        const br = state.regions.button;
+        const bx = W * br.left;
+        const by = H * br.top;
+        const bw = W * (br.right - br.left);
+        const bh = H * (br.bottom - br.top);
+
+        if (state.templateImage) {
+          ctx.fillStyle = state.themeColor;
+          ctx.beginPath();
+          ctx.roundRect(bx, by, bw, bh, W * 0.01);
+          ctx.fill();
+        }
+
+        ctx.fillStyle = '#ffffff';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        let btnFontSize = Math.round(W * 0.028);
+        ctx.font = `700 ${btnFontSize}px ${FONT_STACK}`;
+        while (ctx.measureText(btnText).width > bw * 0.88 && btnFontSize > 11) {
+          btnFontSize -= 1;
+          ctx.font = `700 ${btnFontSize}px ${FONT_STACK}`;
+        }
+        ctx.fillText(btnText, bx + bw / 2, by + bh / 2 + 1);
+
+        // プライバシー - 利用規約テキストのマスク＆描画
+        // 白マスクは Y = 94.55%〜96.5% / X = 55%〜91.5% のみに厳密限定し、reCAPTCHAロゴ（Y = 92.0%〜94.3%）を保護
+        const shouldDrawPrivacy = !state.templateImage || !state.keepOriginalPrivacy;
+        if (shouldDrawPrivacy) {
+          const pr = state.regions.privacy;
+          const px = W * pr.left;
+          const py = H * pr.top;
+          const pw = W * (pr.right - pr.left);
+          const ph = H * (pr.bottom - pr.top);
+
+          if (state.templateImage) {
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(px, py, pw, ph);
+          }
+
+          const maxPrivacyW = W * 0.35;
+          let privacyFontSize = Math.round(W * 0.0124);
+          const minPrivacyFontSize = Math.max(8, Math.round(W * 0.0085));
+          ctx.font = `400 ${privacyFontSize}px ${FONT_STACK}`;
+          while (ctx.measureText(privacyText).width > maxPrivacyW && privacyFontSize > minPrivacyFontSize) {
+            privacyFontSize -= 0.5;
+            ctx.font = `400 ${privacyFontSize}px ${FONT_STACK}`;
+          }
+
+          ctx.fillStyle = '#64748b';
+          ctx.textAlign = 'right';
+          ctx.textBaseline = 'alphabetic';
+          ctx.fillText(privacyText, W * 0.908, H * 0.9565);
+        }
+      }
+
+      if ('letterSpacing' in ctx) {
+        ctx.letterSpacing = '0px';
+      }
+
+      // 3. 中央グリッド描画
+      const gr = state.regions.grid;
+      const gx = W * gr.left;
+      const gy = H * gr.top;
+      const gw = W * (gr.right - gr.left);
+      const gh = H * (gr.bottom - gr.top);
+      const n = state.gridSize;
+      const gap = Math.round(state.gridGap * scaleFactor);
+      const tileW = (gw - gap * (n - 1)) / n;
+      const tileH = (gh - gap * (n - 1)) / n;
+
+      // 1枚分割モード用の一時キャンバス
+      let splitCanvas = null;
+      if (state.imageMode === 'single' && state.singleImage) {
+        splitCanvas = document.createElement('canvas');
+        splitCanvas.width = Math.max(1, Math.round(gw));
+        splitCanvas.height = Math.max(1, Math.round(gh));
+        const sctx = splitCanvas.getContext('2d');
+
+        if (state.bgFillMode === 'white') {
+          sctx.fillStyle = '#ffffff';
+          sctx.fillRect(0, 0, splitCanvas.width, splitCanvas.height);
+        } else if (state.bgFillMode === 'black') {
+          sctx.fillStyle = '#000000';
+          sctx.fillRect(0, 0, splitCanvas.width, splitCanvas.height);
+        }
+
+        const img = state.singleImage;
+        const iw = img.naturalWidth || img.width;
+        const ih = img.naturalHeight || img.height;
+
+        if (state.singleFitMode === 'stretch') {
+          sctx.drawImage(img, 0, 0, splitCanvas.width, splitCanvas.height);
+        } else if (state.singleFitMode === 'fit') {
+          const r = Math.min(splitCanvas.width / iw, splitCanvas.height / ih);
+          const dw = iw * r;
+          const dh = ih * r;
+          const ox = (splitCanvas.width - dw) / 2;
+          const oy = (splitCanvas.height - dh) / 2;
+          sctx.drawImage(img, ox, oy, dw, dh);
+        } else {
+          // 画面フリーモード（ズーム5%〜500% ＋ X/Y自由配置）
+          const zoomScale = state.zoom / 100;
+          const baseScale = Math.max(splitCanvas.width / iw, splitCanvas.height / ih) * zoomScale;
+          const dw = iw * baseScale;
+          const dh = ih * baseScale;
+          const ox = (splitCanvas.width - dw) / 2 + (state.panX / 100) * splitCanvas.width;
+          const oy = (splitCanvas.height - dh) / 2 + (state.panY / 100) * splitCanvas.height;
+          sctx.drawImage(img, ox, oy, dw, dh);
+        }
+      }
+
+      const hasAnyImage = (state.imageMode === 'single' && state.singleImage) ||
+        (state.imageMode === 'individual' && state.tileImages.slice(0, n * n).some(Boolean));
+
+      if (hasAnyImage || !state.templateImage || n === 4) {
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(gx, gy, gw, gh);
+      }
+
+      for (let i = 0; i < n * n; i++) {
+        const row = Math.floor(i / n);
+        const col = i % n;
+        const tx = gx + col * (tileW + gap);
+        const ty = gy + row * (tileH + gap);
+        const isSelected = state.selectedTiles.has(i);
+
+        const tileImg = state.imageMode === 'single' ? splitCanvas : state.tileImages[i];
+        if (!tileImg) {
+          if (!state.templateImage || n === 4) {
+            ctx.fillStyle = '#fcfcfd';
+            ctx.fillRect(tx, ty, tileW, tileH);
+            ctx.strokeStyle = '#f1f5f9';
+            ctx.lineWidth = 1.5;
+            ctx.strokeRect(tx + 0.5, ty + 0.5, tileW - 1, tileH - 1);
+          }
+        } else {
+          const pad = isSelected ? Math.min(tileW, tileH) * 0.085 : 0;
+          const dx = tx + pad;
+          const dy = ty + pad;
+          const dw = tileW - pad * 2;
+          const dh = tileH - pad * 2;
+
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(dx, dy, dw, dh);
+          ctx.clip();
+
+          if (state.imageMode === 'single') {
+            const sx = col * (tileW + gap);
+            const sy = row * (tileH + gap);
+            ctx.drawImage(splitCanvas, sx, sy, tileW, tileH, dx, dy, dw, dh);
+          } else {
+            drawImageWithFit(ctx, tileImg, dx, dy, dw, dh, state.tileFitMode, state.bgFillMode);
+          }
+          ctx.restore();
+        }
+
+        // 選択チェックマークバッジ（左上）
+        if (isSelected) {
+          const badgeR = Math.min(tileW, tileH) * 0.125;
+          const bx = tx + badgeR * 1.25;
+          const by = ty + badgeR * 1.25;
+
+          ctx.save();
+          ctx.shadowColor = 'rgba(0,0,0,0.22)';
+          ctx.shadowBlur = 6;
+          ctx.fillStyle = state.themeColor;
+          ctx.beginPath();
+          ctx.arc(bx, by, badgeR, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = Math.max(2.5, badgeR * 0.22);
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          ctx.beginPath();
+          ctx.moveTo(bx - badgeR * 0.42, by);
+          ctx.lineTo(bx - badgeR * 0.1, by + badgeR * 0.34);
+          ctx.lineTo(bx + badgeR * 0.44, by - badgeR * 0.32);
+          ctx.stroke();
+        }
+      }
+    }
+
+    /**
+     * 個別タイルモードの貼り付け先ドロップダウン更新
+     */
+    function updateTilePasteTargetOptions() {
+      const n = state.gridSize;
+      const total = n * n;
+      const prevVal = el.tilePasteTarget.value || 'auto';
+      el.tilePasteTarget.innerHTML = '';
+
+      const autoOpt = document.createElement('option');
+      autoOpt.value = 'auto';
+      autoOpt.textContent = '次の空きタイルへ自動追加';
+      el.tilePasteTarget.appendChild(autoOpt);
+
+      for (let i = 0; i < total; i++) {
+        const opt = document.createElement('option');
+        opt.value = String(i);
+        opt.textContent = `タイル ${i + 1}`;
+        el.tilePasteTarget.appendChild(opt);
+      }
+
+      if (prevVal === 'auto' || Number(prevVal) < total) {
+        el.tilePasteTarget.value = prevVal;
+      } else {
+        el.tilePasteTarget.value = 'auto';
+      }
+    }
+
+    /**
+     * 個別タイルスロットUIの描画
+     */
+    function renderTileSlots() {
+      const n = state.gridSize;
+      el.tileSlots.style.gridTemplateColumns = `repeat(${n}, 1fr)`;
+      el.tileSlots.innerHTML = '';
+
+      for (let i = 0; i < n * n; i++) {
+        const card = document.createElement('div');
+        card.className = 'tile-slot-card';
+
+        const thumb = document.createElement('div');
+        thumb.className = 'tile-slot-thumb';
+
+        const img = state.tileImages[i];
+        if (img && img.src) {
+          const imgEl = document.createElement('img');
+          imgEl.src = img.src;
+          thumb.appendChild(imgEl);
+
+          const clearBtn = document.createElement('button');
+          clearBtn.type = 'button';
+          clearBtn.className = 'tile-slot-clear';
+          clearBtn.textContent = '×';
+          clearBtn.title = 'このタイルをクリア';
+          clearBtn.addEventListener('click', () => {
+            state.tileImages[i] = null;
+            renderTileSlots();
+            renderCanvas();
+          });
+          thumb.appendChild(clearBtn);
+        } else {
+          thumb.textContent = `${i + 1}`;
+        }
+
+        const fileInput = document.createElement('input');
+        fileInput.type = 'file';
+        fileInput.className = 'tile-slot-input';
+        bindSafeFileInput(fileInput, async (file) => {
+          try {
+            state.tileImages[i] = await loadImageFromFile(file);
+            renderTileSlots();
+            renderCanvas();
+            showToast(`タイル ${i + 1} の画像を読み込みました`);
+          } catch (err) {
+            showToast(`タイル ${i + 1}: ${err.message}`);
+          }
+        }, false);
+
+        card.appendChild(thumb);
+        card.appendChild(fileInput);
+        el.tileSlots.appendChild(card);
+      }
+    }
+
+    /**
+     * 言語セレクト初期化
+     */
+    function initLanguageSelect() {
+      el.langSelect.innerHTML = '';
+      LANGUAGES.forEach(l => {
+        const opt = document.createElement('option');
+        opt.value = l.code;
+        opt.textContent = l.name;
+        el.langSelect.appendChild(opt);
+      });
+      el.langSelect.value = state.langCode;
+    }
+
+    /**
+     * テンプレート画像を状態へ適用
+     */
+    function applyTemplateImage(img, labelName) {
+      state.templateImage = img;
+      const sampled = sampleHeaderColor(img);
+      state.themeColor = sampled;
+      el.themeColor.value = sampled;
+      el.themeColorHex.textContent = sampled.toUpperCase();
+
+      el.templateStatusBadge.textContent = 'テンプレート適用中';
+      el.templateInfoText.textContent = `${labelName} (${img.naturalWidth}×${img.naturalHeight})`;
+      el.templateLoadedControls.classList.remove('hidden');
+
+      setStatus(
+        el.templateLoadStatus,
+        'success',
+        `読み込み成功：${labelName}（${img.naturalWidth}×${img.naturalHeight}px）`
+      );
+      renderCanvas();
+      showToast('ベーステンプレート画像を読み込みました');
+    }
+
+    async function handleTemplateFile(file) {
+      if (!file) return;
+      setStatus(el.templateLoadStatus, 'loading', `読み込み中：${file.name || '画像ファイル'}...`);
+      try {
+        const img = await loadImageFromFile(file);
+        applyTemplateImage(img, file.name || 'アップロード画像');
+      } catch (err) {
+        console.error(err);
+        setStatus(el.templateLoadStatus, 'error', `読み込み失敗：${err.message}`);
+        showToast('テンプレート画像の読み込みに失敗しました');
+      }
+    }
+
+    async function handleSingleImageFile(file) {
+      if (!file) return;
+      setStatus(el.singleLoadStatus, 'loading', `読み込み中：${file.name || '画像ファイル'}...`);
+      try {
+        const img = await loadImageFromFile(file);
+        state.singleImage = img;
+        setStatus(
+          el.singleLoadStatus,
+          'success',
+          `読み込み成功：${file.name || '画像'}（${img.naturalWidth}×${img.naturalHeight}px）`
+        );
+        renderCanvas();
+        showToast('グリッド画像を読み込みました');
+      } catch (err) {
+        console.error(err);
+        setStatus(el.singleLoadStatus, 'error', `読み込み失敗：${err.message}`);
+        showToast('グリッド画像の読み込みに失敗しました');
+      }
+    }
+
+    function applyTileImage(img, sourceLabel) {
+      const limit = state.gridSize * state.gridSize;
+      const selVal = el.tilePasteTarget.value;
+      let targetIdx = 0;
+      if (selVal === 'auto') {
+        const emptyIdx = state.tileImages.slice(0, limit).findIndex(x => !x);
+        targetIdx = emptyIdx >= 0 ? emptyIdx : 0;
+      } else {
+        targetIdx = Math.min(limit - 1, Math.max(0, Number(selVal) || 0));
+      }
+      state.tileImages[targetIdx] = img;
+      renderTileSlots();
+      renderCanvas();
+      showToast(`タイル ${targetIdx + 1} に画像を配置しました（${sourceLabel}）`);
+      return targetIdx;
+    }
+
+    /**
+     * スライドバー ⇔ 数値入力ボックスの双方向同期バインダー
+     */
+    function bindRangeAndNumber({ rangeId, numId, min, max, decimals = 0, onValue }) {
+      const rangeEl = document.getElementById(rangeId);
+      const numEl = document.getElementById(numId);
+
+      const clamp = (v) => Math.min(max, Math.max(min, v));
+      const format = (v) => (decimals > 0 ? Number(v).toFixed(decimals) : String(Math.round(v)));
+
+      rangeEl.addEventListener('input', () => {
+        const val = clamp(Number(rangeEl.value));
+        numEl.value = format(val);
+        onValue(val);
+      });
+
+      numEl.addEventListener('input', () => {
+        const raw = Number(numEl.value);
+        if (!Number.isNaN(raw) && numEl.value !== '' && numEl.value !== '-') {
+          const clamped = clamp(raw);
+          rangeEl.value = clamped;
+          onValue(clamped);
+        }
+      });
+
+      const commit = () => {
+        const raw = Number(numEl.value);
+        const val = Number.isNaN(raw) ? Number(rangeEl.value) : clamp(raw);
+        rangeEl.value = val;
+        numEl.value = format(val);
+        onValue(val);
+      };
+      numEl.addEventListener('change', commit);
+      numEl.addEventListener('blur', commit);
+
+      return {
+        set(val) {
+          const v = clamp(val);
+          rangeEl.value = v;
+          numEl.value = format(v);
+        }
+      };
+    }
+
+    /**
+     * 画像直接貼り付け＆URL入力対応テキストボックス (contenteditable) の共通バインダー
+     * - Ctrl+V / スマホ長押し貼り付け / Gboardクリップボード画像挿入 / HTML <img> / URL・Data URL すべてに対応
+     */
+    function setupPasteBox({ boxEl, loadBtnId, clearBtnId, feedbackEl, onImageLoaded }) {
+      const loadBtn = document.getElementById(loadBtnId);
+      const clearBtn = document.getElementById(clearBtnId);
+      let fbTimer = null;
+
+      const showFeedback = (msg, isError = false) => {
+        feedbackEl.textContent = msg;
+        feedbackEl.classList.toggle('err', isError);
+        clearTimeout(fbTimer);
+        if (msg && !isError) {
+          boxEl.classList.add('pasted-ok');
+          fbTimer = setTimeout(() => {
+            boxEl.classList.remove('pasted-ok');
+            feedbackEl.textContent = '';
+          }, 2600);
+        }
+      };
+
+      const loadFromUrlText = async (rawText) => {
+        const text = (rawText || '').trim();
+        if (!text) {
+          showFeedback('画像URLまたはData URLを入力するか、画像を貼り付けてください', true);
+          return;
+        }
+        try {
+          const img = await loadImageFromUrl(text);
+          onImageLoaded(img, text.startsWith('data:') ? 'Data URL' : 'URL画像');
+          showFeedback('✓ 画像を読み込みました');
+        } catch (err) {
+          showFeedback(err.message, true);
+        }
+      };
+
+      // pasteイベント（画像バイナリ / HTML <img> / テキストURL）
+      boxEl.addEventListener('paste', async (e) => {
+        const cd = e.clipboardData;
+        if (!cd) return;
+
+        // 1) クリップボード内の image/* ファイルを最優先で処理
+        if (cd.items) {
+          for (const item of cd.items) {
+            if (item.type && item.type.startsWith('image/')) {
+              e.preventDefault();
+              const file = item.getAsFile();
+              if (file) {
+                try {
+                  const img = await loadImageFromFile(file);
+                  onImageLoaded(img, '貼り付け画像');
+                  boxEl.innerHTML = '';
+                  showFeedback('✓ 画像を貼り付けました');
+                } catch (err) {
+                  showFeedback(err.message, true);
+                }
+              }
+              return;
+            }
+          }
+        }
+
+        // 2) HTML内に <img src="..."> が含まれる場合
+        const htmlData = cd.getData('text/html');
+        if (htmlData && htmlData.includes('<img')) {
+          const doc = new DOMParser().parseFromString(htmlData, 'text/html');
+          const pastedImg = doc.querySelector('img');
+          if (pastedImg && pastedImg.src) {
+            e.preventDefault();
+            try {
+              const img = await loadImageFromUrl(pastedImg.src);
+              onImageLoaded(img, '貼り付け画像');
+              boxEl.innerHTML = '';
+              showFeedback('✓ 画像を貼り付けました');
+            } catch (err) {
+              showFeedback(err.message, true);
+            }
+            return;
+          }
+        }
+
+        // 3) プレーンテキストとして貼り付け（URL / Data URL用）
+        const plain = cd.getData('text/plain');
+        if (plain) {
+          e.preventDefault();
+          boxEl.textContent = plain.trim();
+        }
+      });
+
+      // スマホキーボード（Gboard等）経由で <img> 要素が直接DOM挿入された場合を検知
+      boxEl.addEventListener('input', async () => {
+        const embeddedImg = boxEl.querySelector('img');
+        if (embeddedImg && embeddedImg.src) {
+          const src = embeddedImg.src;
+          boxEl.innerHTML = '';
+          try {
+            const img = await loadImageFromUrl(src);
+            onImageLoaded(img, '貼り付け画像');
+            showFeedback('✓ 画像を貼り付けました');
+          } catch (err) {
+            showFeedback(err.message, true);
+          }
+        }
+      });
+
+      // Enterキーで即座にURL/Data URLとして読み込み
+      boxEl.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          loadFromUrlText(boxEl.textContent);
+        }
+      });
+
+      loadBtn.addEventListener('click', () => {
+        loadFromUrlText(boxEl.textContent);
+      });
+
+      clearBtn.addEventListener('click', () => {
+        boxEl.innerHTML = '';
+        feedbackEl.textContent = '';
+        boxEl.classList.remove('pasted-ok');
+      });
+    }
+
+    /**
+     * イベントリスナー登録
+     */
+    function bindEvents() {
+      // --- 1. テンプレート画像 ---
+      bindSafeFileInput(el.templateFileInput, handleTemplateFile, false);
+
+      el.templateDropzone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        el.templateDropzone.classList.add('dragover');
+      });
+      el.templateDropzone.addEventListener('dragleave', () => {
+        el.templateDropzone.classList.remove('dragover');
+      });
+      el.templateDropzone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        el.templateDropzone.classList.remove('dragover');
+        if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]) {
+          handleTemplateFile(e.dataTransfer.files[0]);
+        }
+      });
+
+      // (a) テンプレート用 貼り付けボックス
+      setupPasteBox({
+        boxEl: el.templatePasteBox,
+        loadBtnId: 'btn-load-template-paste',
+        clearBtnId: 'btn-clear-template-paste',
+        feedbackEl: el.templatePasteFeedback,
+        onImageLoaded: (img, label) => applyTemplateImage(img, label)
+      });
+
+      document.getElementById('btn-clear-template').addEventListener('click', () => {
+        state.templateImage = null;
+        el.templateFileInput.value = '';
+        el.templateStatusBadge.textContent = '標準レプリカ使用中';
+        el.templateLoadedControls.classList.add('hidden');
+        setStatus(el.templateLoadStatus, '', 'テンプレートを解除しました。標準レプリカを使用中です。');
+        renderCanvas();
+        showToast('標準レプリカに戻しました');
+      });
+
+      document.querySelectorAll('.header-mode-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.templateHeaderMode = btn.dataset.headerMode;
+          document.querySelectorAll('.header-mode-btn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          el.blankAdjustBox.classList.toggle('hidden', state.templateHeaderMode !== 'fill-blanks');
+          renderCanvas();
+        });
+      });
+
+      // 空欄差し込みスライダー＋数値入力
+      const blankHX = bindRangeAndNumber({ rangeId: 'blank-h-x', numId: 'blank-h-x-num', min: 10, max: 45, decimals: 1, onValue: v => { state.blanks.hx = v; renderCanvas(); } });
+      const blankHY = bindRangeAndNumber({ rangeId: 'blank-h-y', numId: 'blank-h-y-num', min: 6, max: 15, decimals: 1, onValue: v => { state.blanks.hy = v; renderCanvas(); } });
+      const blankHSize = bindRangeAndNumber({ rangeId: 'blank-h-size', numId: 'blank-h-size-num', min: 20, max: 60, decimals: 0, onValue: v => { state.blanks.hSize = v; renderCanvas(); } });
+      const blankSX = bindRangeAndNumber({ rangeId: 'blank-s-x', numId: 'blank-s-x-num', min: 8, max: 30, decimals: 1, onValue: v => { state.blanks.sx = v; renderCanvas(); } });
+      const blankSY = bindRangeAndNumber({ rangeId: 'blank-s-y', numId: 'blank-s-y-num', min: 11, max: 19, decimals: 1, onValue: v => { state.blanks.sy = v; renderCanvas(); } });
+      const blankSSize = bindRangeAndNumber({ rangeId: 'blank-s-size', numId: 'blank-s-size-num', min: 14, max: 36, decimals: 0, onValue: v => { state.blanks.sSize = v; renderCanvas(); } });
+
+      document.getElementById('btn-reset-blanks').addEventListener('click', () => {
+        state.blanks = { hx: 28.5, hy: 10.2, hSize: 40, sx: 20.8, sy: 14.3, sSize: 22 };
+        blankHX.set(28.5); blankHY.set(10.2); blankHSize.set(40);
+        blankSX.set(20.8); blankSY.set(14.3); blankSSize.set(22);
+        renderCanvas();
+      });
+
+      // グリッド位置微調整スライダー＋数値入力
+      const regTop = bindRangeAndNumber({ rangeId: 'region-top', numId: 'region-top-num', min: 15, max: 35, decimals: 1, onValue: v => { state.regions.grid.top = v / 100; renderCanvas(); } });
+      const regBottom = bindRangeAndNumber({ rangeId: 'region-bottom', numId: 'region-bottom-num', min: 70, max: 90, decimals: 1, onValue: v => { state.regions.grid.bottom = v / 100; renderCanvas(); } });
+      const regLeft = bindRangeAndNumber({ rangeId: 'region-left', numId: 'region-left-num', min: 2, max: 15, decimals: 1, onValue: v => { state.regions.grid.left = v / 100; renderCanvas(); } });
+      const regRight = bindRangeAndNumber({ rangeId: 'region-right', numId: 'region-right-num', min: 85, max: 98, decimals: 1, onValue: v => { state.regions.grid.right = v / 100; renderCanvas(); } });
+
+      document.getElementById('btn-reset-regions').addEventListener('click', () => {
+        state.regions.grid = { top: 0.220, bottom: 0.832, left: 0.085, right: 0.915 };
+        regTop.set(22.0); regBottom.set(83.2); regLeft.set(8.5); regRight.set(91.5);
+        renderCanvas();
+      });
+
+      // --- 2. 言語・テキスト設定 ---
+      el.langSelect.addEventListener('change', (e) => {
+        state.langCode = e.target.value;
+        const lang = getCurrentLang();
+        state.target = lang.samples[0];
+        el.targetInput.value = state.target;
+        el.rtlBadge.classList.toggle('hidden', !lang.rtl);
+
+        state.customPrivacy = '';
+        el.customPrivacy.value = lang.privacy;
+
+        if (state.templateImage && state.langCode !== 'ja' && state.templateHeaderMode === 'fill-blanks') {
+          document.querySelector('.header-mode-btn[data-header-mode="overwrite"]').click();
+        }
+        renderCanvas();
+      });
+
+      el.targetInput.addEventListener('input', (e) => {
+        state.target = e.target.value;
+        renderCanvas();
+      });
+
+      document.getElementById('btn-sample-target').addEventListener('click', () => {
+        const lang = getCurrentLang();
+        const idx = (lang.samples.indexOf(state.target) + 1) % lang.samples.length;
+        state.target = lang.samples[idx];
+        el.targetInput.value = state.target;
+        renderCanvas();
+      });
+
+      el.autoSwitchBtn.addEventListener('change', (e) => {
+        state.autoSwitchBtn = e.target.checked;
+        renderCanvas();
+      });
+
+      el.keepOriginalPrivacy.addEventListener('change', (e) => {
+        state.keepOriginalPrivacy = e.target.checked;
+        renderCanvas();
+      });
+
+      el.customPrivacy.addEventListener('input', (e) => {
+        state.customPrivacy = e.target.value;
+        renderCanvas();
+      });
+
+      el.customHeading.addEventListener('input', (e) => {
+        state.customHeading = e.target.value;
+        renderCanvas();
+      });
+
+      el.customSubtitle.addEventListener('input', (e) => {
+        state.customSubtitle = e.target.value;
+        renderCanvas();
+      });
+
+      el.customButton.addEventListener('input', (e) => {
+        state.customButton = e.target.value;
+        renderCanvas();
+      });
+
+      document.getElementById('btn-reset-text').addEventListener('click', () => {
+        state.customHeading = '';
+        state.customSubtitle = '';
+        state.customButton = '';
+        el.customHeading.value = '';
+        el.customSubtitle.value = '';
+        el.customButton.value = '';
+        renderCanvas();
+      });
+
+      // 文字間隔スライダー＋数値入力
+      bindRangeAndNumber({
+        rangeId: 'letter-spacing-slider',
+        numId: 'letter-spacing-num',
+        min: -2,
+        max: 4,
+        decimals: 1,
+        onValue: (v) => {
+          state.letterSpacing = v;
+          renderCanvas();
+        }
+      });
+
+      // --- 3. グリッド・画像設定 ---
+      document.querySelectorAll('.grid-size-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.gridSize = Number(btn.dataset.grid);
+          document.querySelectorAll('.grid-size-btn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          state.selectedTiles.clear();
+          updateTilePasteTargetOptions();
+          renderTileSlots();
+          renderCanvas();
+        });
+      });
+
+      document.querySelectorAll('.img-mode-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.imageMode = btn.dataset.imgMode;
+          document.querySelectorAll('.img-mode-btn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          el.singleModePanel.classList.toggle('hidden', state.imageMode !== 'single');
+          el.individualModePanel.classList.toggle('hidden', state.imageMode !== 'individual');
+          renderCanvas();
+        });
+      });
+
+      // 枠線の太さスライダー＋数値入力
+      bindRangeAndNumber({
+        rangeId: 'grid-gap-slider',
+        numId: 'grid-gap-num',
+        min: 0,
+        max: 12,
+        decimals: 0,
+        onValue: (v) => {
+          state.gridGap = v;
+          renderCanvas();
+        }
+      });
+
+      // 1枚分割モード：ファイル選択＆ドラッグ＆ドロップ
+      bindSafeFileInput(el.singleFileInput, handleSingleImageFile, false);
+      el.singleDropzone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        el.singleDropzone.classList.add('dragover');
+      });
+      el.singleDropzone.addEventListener('dragleave', () => {
+        el.singleDropzone.classList.remove('dragover');
+      });
+      el.singleDropzone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        el.singleDropzone.classList.remove('dragover');
+        if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]) {
+          handleSingleImageFile(e.dataTransfer.files[0]);
+        }
+      });
+
+      // (b) 1枚分割モード用 貼り付けボックス
+      setupPasteBox({
+        boxEl: el.singlePasteBox,
+        loadBtnId: 'btn-load-single-paste',
+        clearBtnId: 'btn-clear-single-paste',
+        feedbackEl: el.singlePasteFeedback,
+        onImageLoaded: (img, label) => {
+          state.singleImage = img;
+          setStatus(el.singleLoadStatus, 'success', `読み込み成功：${label}（${img.naturalWidth}×${img.naturalHeight}px）`);
+          renderCanvas();
+          showToast('グリッド画像を読み込みました');
+        }
+      });
+
+      // フィットモード・背景色・ズーム・パン
+      const setSingleFitMode = (mode) => {
+        state.singleFitMode = mode;
+        document.querySelectorAll('.single-fit-btn').forEach(b => {
+          b.classList.toggle('active', b.dataset.singleFit === mode);
+        });
+      };
+
+      document.querySelectorAll('.single-fit-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          setSingleFitMode(btn.dataset.singleFit);
+          renderCanvas();
+        });
+      });
+
+      document.querySelectorAll('.bg-fill-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.bgFillMode = btn.dataset.bgFill;
+          document.querySelectorAll('.bg-fill-btn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          renderCanvas();
+        });
+      });
+
+      document.querySelectorAll('.tile-fit-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.tileFitMode = btn.dataset.tileFit;
+          document.querySelectorAll('.tile-fit-btn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          renderCanvas();
+        });
+      });
+
+      const zoomSync = bindRangeAndNumber({
+        rangeId: 'zoom-slider',
+        numId: 'zoom-num',
+        min: 5,
+        max: 500,
+        decimals: 0,
+        onValue: (v) => {
+          state.zoom = v;
+          if (state.singleFitMode !== 'free') setSingleFitMode('free');
+          renderCanvas();
+        }
+      });
+
+      const panXSync = bindRangeAndNumber({
+        rangeId: 'pan-x-slider',
+        numId: 'pan-x-num',
+        min: -100,
+        max: 100,
+        decimals: 0,
+        onValue: (v) => {
+          state.panX = v;
+          if (state.singleFitMode !== 'free') setSingleFitMode('free');
+          renderCanvas();
+        }
+      });
+
+      const panYSync = bindRangeAndNumber({
+        rangeId: 'pan-y-slider',
+        numId: 'pan-y-num',
+        min: -100,
+        max: 100,
+        decimals: 0,
+        onValue: (v) => {
+          state.panY = v;
+          if (state.singleFitMode !== 'free') setSingleFitMode('free');
+          renderCanvas();
+        }
+      });
+
+      document.querySelectorAll('.quick-zoom-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const z = Number(btn.dataset.zoom);
+          state.zoom = z;
+          zoomSync.set(z);
+          if (state.singleFitMode !== 'free') setSingleFitMode('free');
+          renderCanvas();
+        });
+      });
+
+      document.getElementById('btn-reset-transform').addEventListener('click', () => {
+        state.zoom = 100;
+        state.panX = 0;
+        state.panY = 0;
+        zoomSync.set(100);
+        panXSync.set(0);
+        panYSync.set(0);
+        renderCanvas();
+      });
+
+      // 個別タイルモード：複数一括アップロード
+      bindSafeFileInput(el.bulkFileInput, async (files) => {
+        const limit = state.gridSize * state.gridSize;
+        const targetFiles = files.slice(0, limit);
+        let loadedCount = 0;
+        for (let i = 0; i < targetFiles.length; i++) {
+          try {
+            state.tileImages[i] = await loadImageFromFile(targetFiles[i]);
+            loadedCount++;
+          } catch (err) {
+            console.warn(`Tile ${i + 1} failed:`, err);
+          }
+        }
+        renderTileSlots();
+        renderCanvas();
+        if (loadedCount > 0) {
+          showToast(`${loadedCount}枚の画像をタイルに配置しました`);
+        } else {
+          showToast('画像の読み込みに失敗しました');
+        }
+      }, true);
+
+      // (c) 個別タイルモード用 貼り付けボックス
+      setupPasteBox({
+        boxEl: el.tilePasteBox,
+        loadBtnId: 'btn-load-tile-paste',
+        clearBtnId: 'btn-clear-tile-paste',
+        feedbackEl: el.tilePasteFeedback,
+        onImageLoaded: (img, label) => applyTileImage(img, label)
+      });
+
+      document.getElementById('btn-clear-all-tiles').addEventListener('click', () => {
+        state.tileImages = Array(16).fill(null);
+        renderTileSlots();
+        renderCanvas();
+        showToast('個別タイルの画像をクリアしました');
+      });
+
+      // --- 4. カラー設定 ---
+      el.themeColor.addEventListener('input', (e) => {
+        state.themeColor = e.target.value;
+        el.themeColorHex.textContent = state.themeColor.toUpperCase();
+        renderCanvas();
+      });
+      document.querySelectorAll('.swatch').forEach(sw => {
+        sw.addEventListener('click', () => {
+          state.themeColor = sw.dataset.color;
+          el.themeColor.value = state.themeColor;
+          el.themeColorHex.textContent = state.themeColor.toUpperCase();
+          renderCanvas();
+        });
+      });
+
+      // プレビューCanvasクリックでタイル選択トグル
+      canvas.addEventListener('click', (e) => {
+        const rect = canvas.getBoundingClientRect();
+        const normX = (e.clientX - rect.left) / rect.width;
+        const normY = (e.clientY - rect.top) / rect.height;
+
+        const gr = state.regions.grid;
+        if (normX < gr.left || normX > gr.right || normY < gr.top || normY > gr.bottom) return;
+
+        const n = state.gridSize;
+        const col = Math.min(n - 1, Math.max(0, Math.floor(((normX - gr.left) / (gr.right - gr.left)) * n)));
+        const row = Math.min(n - 1, Math.max(0, Math.floor(((normY - gr.top) / (gr.bottom - gr.top)) * n)));
+        const idx = row * n + col;
+
+        if (state.selectedTiles.has(idx)) {
+          state.selectedTiles.delete(idx);
+        } else {
+          state.selectedTiles.add(idx);
+        }
+        renderCanvas();
+      });
+
+      // ページ全体でのクリップボード画像貼り付け（貼り付けボックス外でCtrl+Vしたときのフォールバック）
+      window.addEventListener('paste', async (e) => {
+        if (e.target && e.target.closest && e.target.closest('.paste-box')) return;
+        const items = e.clipboardData && e.clipboardData.items;
+        if (!items) return;
+        for (const item of items) {
+          if (item.type && item.type.startsWith('image/')) {
+            const file = item.getAsFile();
+            if (!file) continue;
+            if (state.imageMode === 'single') {
+              await handleSingleImageFile(file);
+            } else {
+              try {
+                const img = await loadImageFromFile(file);
+                applyTileImage(img, '貼り付け画像');
+              } catch (err) {
+                showToast(`貼り付け失敗：${err.message}`);
+              }
+            }
+            break;
+          }
+        }
+      });
+
+      // 選択全解除
+      document.getElementById('btn-clear-selection').addEventListener('click', () => {
+        state.selectedTiles.clear();
+        renderCanvas();
+      });
+
+      // サンプル画像適用
+      document.getElementById('btn-apply-demo').addEventListener('click', () => {
+        const demo = createDemoSceneImage();
+        demo.onload = () => {
+          state.singleImage = demo;
+          state.imageMode = 'single';
+          document.querySelector('.img-mode-btn[data-img-mode="single"]').click();
+          state.selectedTiles = new Set([1, 4]);
+          renderCanvas();
+          showToast('サンプル画像を適用しました');
+        };
+      });
+
+      // PNGダウンロード
+      document.getElementById('btn-download-png').addEventListener('click', () => {
+        try {
+          const link = document.createElement('a');
+          link.download = `recaptcha_${state.langCode}_${Date.now()}.png`;
+          link.href = canvas.toDataURL('image/png');
+          link.click();
+          showToast('PNG画像をダウンロードしました');
+        } catch (err) {
+          console.error(err);
+          showToast('ダウンロードに失敗しました（外部URL画像のCORS制限の可能性があります）');
+        }
+      });
+
+      // クリップボードにコピー
+      document.getElementById('btn-copy-png').addEventListener('click', () => {
+        try {
+          canvas.toBlob(async (blob) => {
+            if (!blob) {
+              showToast('画像の生成に失敗しました');
+              return;
+            }
+            if (navigator.clipboard && window.ClipboardItem) {
+              try {
+                await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+                showToast('画像をクリップボードにコピーしました');
+                return;
+              } catch (err) {
+                console.warn('Clipboard API error:', err);
+              }
+            }
+            showToast('この環境ではコピー非対応のためダウンロードをご利用ください');
+          }, 'image/png');
+        } catch (err) {
+          console.error(err);
+          showToast('コピーに失敗しました');
+        }
+      });
+    }
+
+    /**
+     * 初期化
+     */
+    async function init() {
+      initLanguageSelect();
+      el.targetInput.value = state.target;
+      el.customPrivacy.value = getCurrentLang().privacy;
+      el.keepOriginalPrivacy.checked = state.keepOriginalPrivacy;
+      updateTilePasteTargetOptions();
+      renderTileSlots();
+      bindEvents();
+
+      if (document.fonts && document.fonts.ready) {
+        await document.fonts.ready;
+      }
+      renderCanvas();
+    }
+
+    window.addEventListener('DOMContentLoaded', init);
+  </script>
+</body>
+</html>
