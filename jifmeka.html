@@ -1,0 +1,1732 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GIF STUDIO PRO — 動画から高解像度GIFメーカー</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+JP:wght@400;500;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      color-scheme: dark;
+    }
+    body {
+      font-family: 'Inter', 'Noto Sans JP', sans-serif;
+      background-color: #090b10;
+      color: #f1f5f9;
+      overflow-x: hidden;
+    }
+    .gaming-border {
+      position: relative;
+      background: linear-gradient(135deg, rgba(17,24,39,0.95), rgba(15,23,42,0.95));
+    }
+    .gaming-border::before {
+      content: '';
+      position: absolute;
+      inset: -1px;
+      border-radius: inherit;
+      padding: 1px;
+      background: linear-gradient(90deg, #ff0055, #ff9900, #ffee00, #00ff66, #00ccff, #9933ff, #ff0055);
+      background-size: 300% 300%;
+      animation: rainbowShift 6s linear infinite;
+      -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+      -webkit-mask-composite: xor;
+      mask-composite: exclude;
+      pointer-events: none;
+      opacity: 0.6;
+    }
+    @keyframes rainbowShift {
+      0% { background-position: 0% 50%; }
+      50% { background-position: 100% 50%; }
+      100% { background-position: 0% 50%; }
+    }
+    .effect-card.active {
+      border-color: #38bdf8;
+      background: rgba(56, 189, 248, 0.14);
+      box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.4), 0 8px 20px -6px rgba(56, 189, 248, 0.3);
+    }
+    .res-btn.active {
+      border-color: #a855f7;
+      background: linear-gradient(135deg, rgba(168,85,247,0.28), rgba(56,189,248,0.2));
+      color: #ffffff;
+      box-shadow: 0 0 0 1px rgba(168,85,247,0.5);
+    }
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: rgba(148, 163, 184, 0.2);
+      height: 6px;
+      border-radius: 999px;
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #38bdf8;
+      border: 2px solid #0f172a;
+      cursor: pointer;
+      transition: transform 0.15s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+    }
+    .checker-bg {
+      background-image:
+        linear-gradient(45deg, #161b26 25%, transparent 25%),
+        linear-gradient(-45deg, #161b26 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #161b26 75%),
+        linear-gradient(-45deg, transparent 75%, #161b26 75%);
+      background-size: 20px 20px;
+      background-position: 0 0, 0 10px, 10px -10px, -10px 0px;
+      background-color: #0e121a;
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0f172a;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 999px;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+  <!-- Header -->
+  <header class="sticky top-0 z-30 border-b border-slate-800/80 bg-[#090b10]/90 backdrop-blur-md">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-9 h-9 rounded-xl gaming-border flex items-center justify-center shrink-0">
+          <i data-lucide="film" class="w-5 h-5 text-sky-400"></i>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-white truncate flex items-center gap-2">
+            GIF STUDIO PRO
+            <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-gradient-to-r from-fuchsia-600/30 to-sky-500/30 text-sky-300 border border-sky-500/30">1K–4K / 10 FX</span>
+          </h1>
+          <p class="text-xs text-slate-400 truncate hidden sm:block">OGV / AVI / MP4 / MOV から高解像度GIF生成・エフェクト10種・コピー対応</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="demoModeBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+          <i data-lucide="sparkles" class="w-3.5 h-3.5 text-amber-400"></i>
+          <span>デモ映像</span>
+        </button>
+        <label for="videoFileInput" class="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-sky-500 hover:bg-sky-400 text-slate-950 transition shadow-lg shadow-sky-500/20">
+          <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+          <span>動画を選択</span>
+        </label>
+        <input id="videoFileInput" type="file" accept=".ogv,.avi,.mp4,.mov,video/ogg,video/x-msvideo,video/avi,video/mp4,video/quicktime" class="hidden" />
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-5 grid grid-cols-1 lg:grid-cols-12 gap-5">
+    <!-- Left Column: Preview, Timeline & Output -->
+    <section class="lg:col-span-7 flex flex-col gap-5">
+      <!-- Live Preview Card -->
+      <div class="rounded-2xl bg-slate-900/75 border border-slate-800 overflow-hidden shadow-xl">
+        <div class="px-4 py-2.5 border-b border-slate-800 flex items-center justify-between gap-2 flex-wrap">
+          <div class="flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+            <span class="text-xs font-semibold text-slate-200">リアルタイムプレビュー</span>
+            <span id="sourceBadge" class="text-[11px] px-2 py-0.5 rounded bg-slate-800 text-sky-300 border border-slate-700">内蔵デモ映像</span>
+          </div>
+          <div class="flex items-center gap-2 text-xs text-slate-400">
+            <span id="outputDimsLabel" class="font-mono text-slate-300">出力: 1024 × 576 px</span>
+          </div>
+        </div>
+
+        <!-- Drop Zone + Canvas -->
+        <div id="dropZone" class="relative checker-bg flex items-center justify-center min-h-[260px] sm:min-h-[340px] p-3 transition-colors">
+          <canvas id="previewCanvas" class="max-w-full max-h-[420px] rounded-lg shadow-2xl border border-slate-700/60"></canvas>
+          <video id="sourceVideo" class="hidden" playsinline muted crossorigin="anonymous"></video>
+
+          <!-- Drag Overlay -->
+          <div id="dragOverlay" class="hidden absolute inset-0 bg-sky-500/20 backdrop-blur-sm border-2 border-dashed border-sky-400 rounded-lg flex flex-col items-center justify-center gap-2 z-10 pointer-events-none">
+            <i data-lucide="file-video" class="w-10 h-10 text-sky-300"></i>
+            <p class="text-sm font-bold text-white">ここに動画ファイルをドロップ</p>
+            <p class="text-xs text-sky-200/90">対応拡張子: .ogv / .avi / .mp4 / .mov</p>
+          </div>
+        </div>
+
+        <!-- Playback & Trim Controls -->
+        <div class="p-4 border-t border-slate-800 bg-slate-950/60 space-y-3">
+          <div class="flex items-center justify-between gap-3">
+            <div class="flex items-center gap-2">
+              <button id="playPauseBtn" type="button" class="w-9 h-9 rounded-lg bg-slate-800 hover:bg-slate-700 text-white flex items-center justify-center border border-slate-700 transition" title="再生 / 一時停止">
+                <i id="playPauseIcon" data-lucide="pause" class="w-4 h-4"></i>
+              </button>
+              <button id="jumpStartBtn" type="button" class="px-2.5 h-9 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-300 border border-slate-700 transition" title="開始位置へ移動">
+                開始点へ
+              </button>
+            </div>
+
+            <div class="text-xs font-mono text-slate-300">
+              <span id="currentTimeText">0.00s</span>
+              <span class="text-slate-500"> / </span>
+              <span id="totalDurationText">5.00s</span>
+            </div>
+          </div>
+
+          <!-- Trim Sliders -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+            <div class="bg-slate-900/90 rounded-xl p-2.5 border border-slate-800">
+              <div class="flex items-center justify-between text-xs mb-1.5">
+                <span class="text-slate-400 font-medium">開始位置 (Start)</span>
+                <span id="trimStartVal" class="font-mono text-sky-400 font-semibold">0.0s</span>
+              </div>
+              <input id="trimStartRange" type="range" min="0" max="5" step="0.1" value="0" class="w-full" />
+            </div>
+            <div class="bg-slate-900/90 rounded-xl p-2.5 border border-slate-800">
+              <div class="flex items-center justify-between text-xs mb-1.5">
+                <span class="text-slate-400 font-medium">終了位置 (End)</span>
+                <span id="trimEndVal" class="font-mono text-fuchsia-400 font-semibold">3.0s</span>
+              </div>
+              <input id="trimEndRange" type="range" min="0.2" max="5" step="0.1" value="3.0" class="w-full" />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Generated GIF Output Panel -->
+      <div id="outputCard" class="rounded-2xl bg-slate-900/75 border border-slate-800 p-4 shadow-xl space-y-4">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <div class="flex items-center gap-2">
+            <i data-lucide="image" class="w-4 h-4 text-fuchsia-400"></i>
+            <h2 class="text-sm font-bold text-white">生成されたGIF</h2>
+          </div>
+          <div id="gifMetaInfo" class="text-xs font-mono text-slate-400">まだ生成されていません</div>
+        </div>
+
+        <!-- Progress Container -->
+        <div id="progressArea" class="hidden space-y-2 bg-slate-950/80 border border-slate-800 rounded-xl p-3.5">
+          <div class="flex items-center justify-between text-xs">
+            <span id="progressStatus" class="text-sky-300 font-semibold">フレームをエンコード中...</span>
+            <span id="progressPercent" class="font-mono text-white font-bold">0%</span>
+          </div>
+          <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden">
+            <div id="progressBar" class="h-full bg-gradient-to-r from-sky-500 via-fuchsia-500 to-amber-400 transition-all duration-150" style="width: 0%"></div>
+          </div>
+          <div class="flex justify-end">
+            <button id="cancelEncodeBtn" type="button" class="text-xs px-3 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 border border-rose-500/30 transition">
+              キャンセル
+            </button>
+          </div>
+        </div>
+
+        <!-- Empty State -->
+        <div id="outputEmpty" class="rounded-xl border border-dashed border-slate-700/80 bg-slate-950/40 py-8 px-4 text-center space-y-2">
+          <i data-lucide="wand-2" class="w-8 h-8 text-slate-600 mx-auto"></i>
+          <p class="text-xs text-slate-400">右側の設定から解像度・エフェクトを選び、「GIFを生成」を押すとここに結果が表示されます。</p>
+        </div>
+
+        <!-- Result Display -->
+        <div id="outputResult" class="hidden space-y-3">
+          <div class="checker-bg rounded-xl p-2 flex items-center justify-center border border-slate-800">
+            <img id="generatedGifImg" alt="生成されたGIFプレビュー" class="max-w-full max-h-[360px] rounded-lg shadow-lg" />
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <button id="copyGifBtn" type="button" class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold bg-gradient-to-r from-sky-500 to-indigo-500 hover:from-sky-400 hover:to-indigo-400 text-white shadow-lg shadow-sky-500/20 transition">
+              <i data-lucide="copy" class="w-4 h-4"></i>
+              <span>GIFをコピー</span>
+            </button>
+            <button id="downloadGifBtn" type="button" class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold bg-emerald-500 hover:bg-emerald-400 text-slate-950 shadow-lg shadow-emerald-500/20 transition">
+              <i data-lucide="download" class="w-4 h-4"></i>
+              <span>GIFを保存 (.gif)</span>
+            </button>
+            <button id="copyDataUrlBtn" type="button" class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+              <i data-lucide="link" class="w-4 h-4"></i>
+              <span>Data URLコピー</span>
+            </button>
+          </div>
+          <p id="copyNoteText" class="text-[11px] text-slate-400 leading-relaxed">
+            ※ クリップボードへのGIF直接コピーを試行します。ブラウザが <code class="text-slate-300">image/gif</code> 書き込みに未対応の場合は、自動で静止画PNGまたはData URLをコピーし通知します。
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right Column: Resolution, Effects (10 types), Settings & Generate -->
+    <aside class="lg:col-span-5 flex flex-col gap-5">
+      <!-- High Resolution Selector (1K / 2K / 3K / 4K + Standard) -->
+      <div class="rounded-2xl bg-slate-900/75 border border-slate-800 p-4 shadow-xl space-y-3">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <i data-lucide="maximize-2" class="w-4 h-4 text-purple-400"></i>
+            <h2 class="text-sm font-bold text-white">解像度設定（高解像度 1K〜4K対応）</h2>
+          </div>
+          <span id="resWarningBadge" class="hidden text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30">高負荷モード</span>
+        </div>
+
+        <div id="resolutionGrid" class="grid grid-cols-3 gap-2">
+          <button type="button" data-res="480" class="res-btn px-2.5 py-2 rounded-xl border border-slate-700/80 bg-slate-950/60 text-left transition hover:border-slate-500">
+            <div class="text-xs font-bold text-slate-200">軽量 SD</div>
+            <div class="text-[10px] text-slate-400 font-mono">480px</div>
+          </button>
+          <button type="button" data-res="720" class="res-btn px-2.5 py-2 rounded-xl border border-slate-700/80 bg-slate-950/60 text-left transition hover:border-slate-500">
+            <div class="text-xs font-bold text-slate-200">HD</div>
+            <div class="text-[10px] text-slate-400 font-mono">720px</div>
+          </button>
+          <button type="button" data-res="1024" class="res-btn active px-2.5 py-2 rounded-xl border border-slate-700/80 bg-slate-950/60 text-left transition hover:border-slate-500">
+            <div class="text-xs font-bold text-white flex items-center gap-1">1K <span class="text-[9px] px-1 rounded bg-sky-500/30 text-sky-200">推奨</span></div>
+            <div class="text-[10px] text-slate-300 font-mono">1024px</div>
+          </button>
+          <button type="button" data-res="2048" class="res-btn px-2.5 py-2 rounded-xl border border-slate-700/80 bg-slate-950/60 text-left transition hover:border-slate-500">
+            <div class="text-xs font-bold text-slate-200">2K</div>
+            <div class="text-[10px] text-slate-400 font-mono">2048px</div>
+          </button>
+          <button type="button" data-res="3072" class="res-btn px-2.5 py-2 rounded-xl border border-slate-700/80 bg-slate-950/60 text-left transition hover:border-slate-500">
+            <div class="text-xs font-bold text-slate-200">3K</div>
+            <div class="text-[10px] text-slate-400 font-mono">3072px</div>
+          </button>
+          <button type="button" data-res="3840" class="res-btn px-2.5 py-2 rounded-xl border border-slate-700/80 bg-slate-950/60 text-left transition hover:border-slate-500">
+            <div class="text-xs font-bold text-fuchsia-300">4K UHD</div>
+            <div class="text-[10px] text-slate-400 font-mono">3840px</div>
+          </button>
+        </div>
+
+        <p id="resHintText" class="text-[11px] text-slate-400">
+          横幅基準で縦横比を自動維持します。3K/4Kは処理時間が長くなるため、短尺（1〜3秒）・10FPS前後がおすすめです。
+        </p>
+      </div>
+
+      <!-- 10 Effects Selector -->
+      <div class="rounded-2xl bg-slate-900/75 border border-slate-800 p-4 shadow-xl space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <i data-lucide="sparkles" class="w-4 h-4 text-sky-400"></i>
+            <h2 class="text-sm font-bold text-white">エフェクト（10種類 + 通常）</h2>
+          </div>
+          <span id="activeEffectName" class="text-[11px] font-semibold text-sky-300">ゲーミング・通常</span>
+        </div>
+
+        <div id="effectsGrid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-2 gap-2 max-h-[300px] overflow-y-auto pr-1">
+          <!-- Populated dynamically by JS -->
+        </div>
+
+        <!-- Effect Sliders -->
+        <div class="grid grid-cols-2 gap-3 pt-2 border-t border-slate-800/80">
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <span class="text-slate-400">エフェクト強度</span>
+              <span id="fxIntensityVal" class="font-mono text-sky-300">75%</span>
+            </div>
+            <input id="fxIntensityRange" type="range" min="10" max="100" step="5" value="75" class="w-full" />
+          </div>
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <span class="text-slate-400">光・アニメ速度</span>
+              <span id="fxSpeedVal" class="font-mono text-fuchsia-300">1.5x</span>
+            </div>
+            <input id="fxSpeedRange" type="range" min="0.5" max="4" step="0.25" value="1.5" class="w-full" />
+          </div>
+        </div>
+      </div>
+
+      <!-- Encoding Options & Generate Button -->
+      <div class="rounded-2xl bg-slate-900/75 border border-slate-800 p-4 shadow-xl space-y-4">
+        <div class="flex items-center gap-2">
+          <i data-lucide="sliders" class="w-4 h-4 text-emerald-400"></i>
+          <h2 class="text-sm font-bold text-white">書き出し設定</h2>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="fpsSelect" class="block text-xs text-slate-400 mb-1">フレームレート (FPS)</label>
+            <select id="fpsSelect" class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-xs text-white focus:outline-none focus:border-sky-500">
+              <option value="8">8 FPS（軽量）</option>
+              <option value="10">10 FPS</option>
+              <option value="12" selected>12 FPS（標準）</option>
+              <option value="15">15 FPS（滑らか）</option>
+              <option value="20">20 FPS</option>
+              <option value="24">24 FPS（映画調）</option>
+            </select>
+          </div>
+          <div>
+            <label for="speedSelect" class="block text-xs text-slate-400 mb-1">再生速度</label>
+            <select id="speedSelect" class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-xs text-white focus:outline-none focus:border-sky-500">
+              <option value="0.5">0.5x（スロー）</option>
+              <option value="1" selected>1.0x（等倍）</option>
+              <option value="1.5">1.5x（早送り）</option>
+              <option value="2">2.0x（2倍速）</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between gap-3 pt-1">
+          <label class="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer select-none">
+            <input id="ditherToggle" type="checkbox" checked class="rounded border-slate-600 bg-slate-900 text-sky-500 focus:ring-sky-500" />
+            <span>滑らかディザリング（高画質）</span>
+          </label>
+          <label class="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer select-none">
+            <input id="loopToggle" type="checkbox" checked class="rounded border-slate-600 bg-slate-900 text-sky-500 focus:ring-sky-500" />
+            <span>無限ループ</span>
+          </label>
+        </div>
+
+        <div class="flex items-center justify-between text-xs bg-slate-950/80 rounded-xl px-3 py-2 border border-slate-800">
+          <span class="text-slate-400">書き出し予定</span>
+          <span id="estimateSummary" class="font-mono text-slate-200">36フレーム / 1024×576</span>
+        </div>
+
+        <button id="generateGifBtn" type="button" class="w-full py-3.5 px-5 rounded-xl font-extrabold text-sm text-white gaming-border hover:brightness-110 active:scale-[0.99] transition flex items-center justify-center gap-2 shadow-xl">
+          <i data-lucide="zap" class="w-4 h-4 text-amber-300"></i>
+          <span>高解像度GIFを生成する</span>
+        </button>
+      </div>
+    </aside>
+  </main>
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm pointer-events-none"></div>
+
+  <script>
+    // =========================================================================
+    // 1. Pure JS GIF89a Encoder (Self-contained, Zero External Worker Issues)
+    // =========================================================================
+    class FastGIFEncoder {
+      constructor(width, height, options = {}) {
+        this.width = width;
+        this.height = height;
+        this.loop = options.loop !== false;
+        this.dither = options.dither !== false;
+        this.chunks = [];
+
+        // Build 256-color palette (6 x 7 x 6 = 252 colors + 4 extra grays)
+        this.palette = new Uint8Array(256 * 3);
+        let idx = 0;
+        for (let r = 0; r < 6; r++) {
+          for (let g = 0; g < 7; g++) {
+            for (let b = 0; b < 6; b++) {
+              this.palette[idx++] = Math.round((r * 255) / 5);
+              this.palette[idx++] = Math.round((g * 255) / 6);
+              this.palette[idx++] = Math.round((b * 255) / 5);
+            }
+          }
+        }
+        const extras = [24, 96, 160, 232];
+        for (const v of extras) {
+          this.palette[idx++] = v;
+          this.palette[idx++] = v;
+          this.palette[idx++] = v;
+        }
+
+        this._writeHeader();
+      }
+
+      _pushBytes(arr) {
+        this.chunks.push(arr instanceof Uint8Array ? arr : new Uint8Array(arr));
+      }
+
+      _writeHeader() {
+        const w = this.width;
+        const h = this.height;
+        // GIF89a + Logical Screen Descriptor
+        this._pushBytes([
+          0x47, 0x49, 0x46, 0x38, 0x39, 0x61,
+          w & 0xff, (w >> 8) & 0xff,
+          h & 0xff, (h >> 8) & 0xff,
+          0xf7, // Global Color Table Flag=1, Color Res=7, Sort=0, Size=7 (256 colors)
+          0x00, // Background color index
+          0x00  // Pixel aspect ratio
+        ]);
+        // Global Color Table
+        this._pushBytes(this.palette);
+
+        // Netscape 2.0 Looping Extension
+        if (this.loop) {
+          this._pushBytes([
+            0x21, 0xff, 0x0b,
+            0x4e, 0x45, 0x54, 0x53, 0x43, 0x41, 0x50, 0x45, 0x32, 0x2e, 0x30,
+            0x03, 0x01, 0x00, 0x00, 0x00
+          ]);
+        }
+      }
+
+      _quantizeFrame(rgba) {
+        const w = this.width;
+        const h = this.height;
+        const len = w * h;
+        const indexed = new Uint8Array(len);
+
+        if (!this.dither) {
+          for (let i = 0, p = 0; i < len; i++, p += 4) {
+            const ri = (rgba[p] * 5 + 127) / 255 | 0;
+            const gi = (rgba[p + 1] * 6 + 127) / 255 | 0;
+            const bi = (rgba[p + 2] * 5 + 127) / 255 | 0;
+            indexed[i] = ri * 42 + gi * 6 + bi;
+          }
+          return indexed;
+        }
+
+        // Fast Floyd-Steinberg Dithering with 2-row error buffer
+        const errCurrR = new Float32Array(w + 2);
+        const errCurrG = new Float32Array(w + 2);
+        const errCurrB = new Float32Array(w + 2);
+        const errNextR = new Float32Array(w + 2);
+        const errNextG = new Float32Array(w + 2);
+        const errNextB = new Float32Array(w + 2);
+        const pal = this.palette;
+
+        for (let y = 0; y < h; y++) {
+          errNextR.fill(0);
+          errNextG.fill(0);
+          errNextB.fill(0);
+          const rowOffset = y * w;
+
+          for (let x = 0; x < w; x++) {
+            const i = rowOffset + x;
+            const p = i * 4;
+
+            let r = rgba[p] + errCurrR[x + 1];
+            let g = rgba[p + 1] + errCurrG[x + 1];
+            let b = rgba[p + 2] + errCurrB[x + 1];
+
+            r = r < 0 ? 0 : r > 255 ? 255 : r;
+            g = g < 0 ? 0 : g > 255 ? 255 : g;
+            b = b < 0 ? 0 : b > 255 ? 255 : b;
+
+            const ri = (r * 5 + 127) / 255 | 0;
+            const gi = (g * 6 + 127) / 255 | 0;
+            const bi = (b * 5 + 127) / 255 | 0;
+            const cIdx = ri * 42 + gi * 6 + bi;
+            indexed[i] = cIdx;
+
+            const p3 = cIdx * 3;
+            const er = r - pal[p3];
+            const eg = g - pal[p3 + 1];
+            const eb = b - pal[p3 + 2];
+
+            // Distribute error (7/16, 3/16, 5/16, 1/16)
+            errCurrR[x + 2] += er * 0.4375;
+            errCurrG[x + 2] += eg * 0.4375;
+            errCurrB[x + 2] += eb * 0.4375;
+
+            errNextR[x] += er * 0.1875;
+            errNextG[x] += eg * 0.1875;
+            errNextB[x] += eb * 0.1875;
+
+            errNextR[x + 1] += er * 0.3125;
+            errNextG[x + 1] += eg * 0.3125;
+            errNextB[x + 1] += eb * 0.3125;
+
+            errNextR[x + 2] += er * 0.0625;
+            errNextG[x + 2] += eg * 0.0625;
+            errNextB[x + 2] += eb * 0.0625;
+          }
+
+          errCurrR.set(errNextR);
+          errCurrG.set(errNextG);
+          errCurrB.set(errNextB);
+        }
+        return indexed;
+      }
+
+      _lzwEncode(indexed) {
+        const minCodeSize = 8;
+        const clearCode = 256;
+        const eoiCode = 257;
+        const maxTableSize = 4096;
+
+        // Open-addressing hash table (size 8192)
+        const tableSize = 8192;
+        const tableMask = tableSize - 1;
+        const keys = new Int32Array(tableSize);
+        const vals = new Int16Array(tableSize);
+        keys.fill(-1);
+
+        let nextCode = 258;
+        let codeSize = 9;
+        let codeLimit = 512;
+
+        // Output buffer management (sub-blocks of max 255 bytes)
+        const outBlocks = [];
+        let block = new Uint8Array(256);
+        let blockLen = 0;
+
+        let bitBuf = 0;
+        let bitCount = 0;
+
+        const emitCode = (code) => {
+          bitBuf |= code << bitCount;
+          bitCount += codeSize;
+          while (bitCount >= 8) {
+            block[1 + blockLen++] = bitBuf & 0xff;
+            bitBuf >>= 8;
+            bitCount -= 8;
+            if (blockLen === 255) {
+              block[0] = 255;
+              outBlocks.push(block);
+              block = new Uint8Array(256);
+              blockLen = 0;
+            }
+          }
+        };
+
+        emitCode(clearCode);
+
+        let prefix = indexed[0];
+        const len = indexed.length;
+
+        for (let i = 1; i < len; i++) {
+          const k = indexed[i];
+          const key = (prefix << 8) | k;
+          let slot = ((key * 2654435761) >>> 19) & tableMask;
+
+          let found = -1;
+          while (true) {
+            const existing = keys[slot];
+            if (existing === -1) break;
+            if (existing === key) {
+              found = vals[slot];
+              break;
+            }
+            slot = (slot + 1) & tableMask;
+          }
+
+          if (found !== -1) {
+            prefix = found;
+          } else {
+            emitCode(prefix);
+            if (nextCode < maxTableSize) {
+              keys[slot] = key;
+              vals[slot] = nextCode++;
+              if (nextCode > codeLimit && codeSize < 12) {
+                codeSize++;
+                codeLimit <<= 1;
+              }
+            } else {
+              emitCode(clearCode);
+              keys.fill(-1);
+              nextCode = 258;
+              codeSize = 9;
+              codeLimit = 512;
+            }
+            prefix = k;
+          }
+        }
+
+        emitCode(prefix);
+        emitCode(eoiCode);
+
+        if (bitCount > 0) {
+          block[1 + blockLen++] = bitBuf & 0xff;
+        }
+        if (blockLen > 0) {
+          block[0] = blockLen;
+          outBlocks.push(block.subarray(0, blockLen + 1));
+        }
+
+        // Assemble image data
+        let totalSize = 2; // minCodeSize + block terminator
+        for (const b of outBlocks) totalSize += b.length;
+        const result = new Uint8Array(totalSize);
+        result[0] = minCodeSize;
+        let offset = 1;
+        for (const b of outBlocks) {
+          result.set(b, offset);
+          offset += b.length;
+        }
+        result[offset] = 0x00; // Block terminator
+        return result;
+      }
+
+      addFrame(imageData, delayMs) {
+        const delayCs = Math.max(2, Math.round(delayMs / 10));
+        const w = this.width;
+        const h = this.height;
+
+        // Graphic Control Extension
+        this._pushBytes([
+          0x21, 0xf9, 0x04, 0x04,
+          delayCs & 0xff, (delayCs >> 8) & 0xff,
+          0x00, 0x00
+        ]);
+
+        // Image Descriptor
+        this._pushBytes([
+          0x2c,
+          0x00, 0x00, 0x00, 0x00,
+          w & 0xff, (w >> 8) & 0xff,
+          h & 0xff, (h >> 8) & 0xff,
+          0x00
+        ]);
+
+        const indexed = this._quantizeFrame(imageData.data);
+        const lzwBytes = this._lzwEncode(indexed);
+        this._pushBytes(lzwBytes);
+      }
+
+      finish() {
+        this._pushBytes([0x3b]); // GIF Trailer
+        return new Blob(this.chunks, { type: 'image/gif' });
+      }
+    }
+
+    // =========================================================================
+    // 2. Effect Definitions (10 Effects + Original)
+    // =========================================================================
+    const EFFECTS = [
+      { id: 'none', name: 'なし（オリジナル）', desc: '元の映像のまま出力', badge: '原画', badgeColor: 'bg-slate-700 text-slate-300' },
+      { id: 'gaming_normal', name: '1. ゲーミング・通常', desc: '全体が滑らかに虹色発光', badge: 'RGB', badgeColor: 'bg-gradient-to-r from-pink-500 via-emerald-400 to-sky-500 text-slate-950' },
+      { id: 'gaming_center', name: '2. ゲーミング・真ん中', desc: '中央から虹色の光輪が拡散', badge: 'RGB', badgeColor: 'bg-gradient-to-r from-amber-400 via-fuchsia-500 to-cyan-400 text-slate-950' },
+      { id: 'gaming_outer', name: '3. ゲーミング・外側', desc: '外周フレームが虹色ネオン発光', badge: 'RGB', badgeColor: 'bg-gradient-to-r from-violet-500 via-rose-500 to-amber-400 text-slate-950' },
+      { id: 'glitch', name: '4. RGBグリッチ', desc: '色ズレと走査線ノイズ', badge: 'FX', badgeColor: 'bg-rose-500/20 text-rose-300' },
+      { id: 'vhs', name: '5. VHSレトロ', desc: '走査線・色収差・テープ質感', badge: 'FX', badgeColor: 'bg-amber-500/20 text-amber-300' },
+      { id: 'pixel', name: '6. ドット絵', desc: 'レトロゲーム風ピクセル化', badge: 'FX', badgeColor: 'bg-emerald-500/20 text-emerald-300' },
+      { id: 'cyberpunk', name: '7. サイバーパンク', desc: 'シアン×マゼンタ高彩度ネオン', badge: 'FX', badgeColor: 'bg-fuchsia-500/20 text-fuchsia-300' },
+      { id: 'kaleidoscope', name: '8. 万華鏡ミラー', desc: '4分割シンメトリー万華鏡', badge: 'FX', badgeColor: 'bg-indigo-500/20 text-indigo-300' },
+      { id: 'cinema', name: '9. モノクロ映画', desc: 'クラシック白黒＆フィルム傷', badge: 'FX', badgeColor: 'bg-slate-600/40 text-slate-200' },
+      { id: 'wave', name: '10. ミラーウェーブ', desc: '水面の揺らぎと幻想的な光', badge: 'FX', badgeColor: 'bg-cyan-500/20 text-cyan-300' }
+    ];
+
+    // =========================================================================
+    // 3. App State
+    // =========================================================================
+    const state = {
+      sourceType: 'demo', // 'demo' | 'video'
+      videoUrl: null,
+      videoName: 'demo_scene',
+      naturalWidth: 1280,
+      naturalHeight: 720,
+      duration: 5.0,
+      trimStart: 0.0,
+      trimEnd: 3.0,
+      currentTime: 0.0,
+      isPlaying: true,
+      targetWidth: 1024, // 480, 720, 1024(1K), 2048(2K), 3072(3K), 3840(4K)
+      effectId: 'gaming_normal',
+      fxIntensity: 0.75,
+      fxSpeed: 1.5,
+      fps: 12,
+      playbackSpeed: 1.0,
+      dither: true,
+      loop: true,
+      isEncoding: false,
+      cancelRequested: false,
+      lastGifBlob: null,
+      lastGifUrl: null,
+      lastGifDataUrl: null,
+      rafId: null,
+      lastFrameTimestamp: 0
+    };
+
+    // DOM Elements
+    const els = {
+      videoFileInput: document.getElementById('videoFileInput'),
+      demoModeBtn: document.getElementById('demoModeBtn'),
+      sourceBadge: document.getElementById('sourceBadge'),
+      outputDimsLabel: document.getElementById('outputDimsLabel'),
+      dropZone: document.getElementById('dropZone'),
+      dragOverlay: document.getElementById('dragOverlay'),
+      previewCanvas: document.getElementById('previewCanvas'),
+      sourceVideo: document.getElementById('sourceVideo'),
+      playPauseBtn: document.getElementById('playPauseBtn'),
+      playPauseIcon: document.getElementById('playPauseIcon'),
+      jumpStartBtn: document.getElementById('jumpStartBtn'),
+      currentTimeText: document.getElementById('currentTimeText'),
+      totalDurationText: document.getElementById('totalDurationText'),
+      trimStartRange: document.getElementById('trimStartRange'),
+      trimEndRange: document.getElementById('trimEndRange'),
+      trimStartVal: document.getElementById('trimStartVal'),
+      trimEndVal: document.getElementById('trimEndVal'),
+      resolutionGrid: document.getElementById('resolutionGrid'),
+      resWarningBadge: document.getElementById('resWarningBadge'),
+      effectsGrid: document.getElementById('effectsGrid'),
+      activeEffectName: document.getElementById('activeEffectName'),
+      fxIntensityRange: document.getElementById('fxIntensityRange'),
+      fxIntensityVal: document.getElementById('fxIntensityVal'),
+      fxSpeedRange: document.getElementById('fxSpeedRange'),
+      fxSpeedVal: document.getElementById('fxSpeedVal'),
+      fpsSelect: document.getElementById('fpsSelect'),
+      speedSelect: document.getElementById('speedSelect'),
+      ditherToggle: document.getElementById('ditherToggle'),
+      loopToggle: document.getElementById('loopToggle'),
+      estimateSummary: document.getElementById('estimateSummary'),
+      generateGifBtn: document.getElementById('generateGifBtn'),
+      progressArea: document.getElementById('progressArea'),
+      progressStatus: document.getElementById('progressStatus'),
+      progressPercent: document.getElementById('progressPercent'),
+      progressBar: document.getElementById('progressBar'),
+      cancelEncodeBtn: document.getElementById('cancelEncodeBtn'),
+      outputEmpty: document.getElementById('outputEmpty'),
+      outputResult: document.getElementById('outputResult'),
+      generatedGifImg: document.getElementById('generatedGifImg'),
+      gifMetaInfo: document.getElementById('gifMetaInfo'),
+      copyGifBtn: document.getElementById('copyGifBtn'),
+      downloadGifBtn: document.getElementById('downloadGifBtn'),
+      copyDataUrlBtn: document.getElementById('copyDataUrlBtn'),
+      toastContainer: document.getElementById('toastContainer')
+    };
+
+    const previewCtx = els.previewCanvas.getContext('2d', { willReadFrequently: true });
+    const tempCanvas = document.createElement('canvas');
+    const tempCtx = tempCanvas.getContext('2d', { willReadFrequently: true });
+
+    // =========================================================================
+    // 4. Toast Notification Helper
+    // =========================================================================
+    function showToast(message, type = 'info') {
+      const colors = {
+        success: 'bg-emerald-950/95 border-emerald-500/50 text-emerald-200',
+        error: 'bg-rose-950/95 border-rose-500/50 text-rose-200',
+        warning: 'bg-amber-950/95 border-amber-500/50 text-amber-200',
+        info: 'bg-slate-900/95 border-sky-500/50 text-sky-200'
+      };
+      const div = document.createElement('div');
+      div.className = `pointer-events-auto px-4 py-3 rounded-xl border text-xs font-medium shadow-2xl backdrop-blur-md transition-all duration-300 ${colors[type] || colors.info}`;
+      div.textContent = message;
+      els.toastContainer.appendChild(div);
+      setTimeout(() => {
+        div.style.opacity = '0';
+        div.style.transform = 'translateY(8px)';
+        setTimeout(() => div.remove(), 300);
+      }, 3600);
+    }
+
+    // =========================================================================
+    // 5. Built-in Demo Scene Renderer (So users can test immediately)
+    // =========================================================================
+    function drawDemoFrame(ctx, w, h, t) {
+      // Deep cosmic gradient background
+      const bgGrad = ctx.createLinearGradient(0, 0, w, h);
+      bgGrad.addColorStop(0, '#0f172a');
+      bgGrad.addColorStop(0.5, '#1e1b4b');
+      bgGrad.addColorStop(1, '#090d16');
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, w, h);
+
+      // Perspective synthwave grid
+      ctx.save();
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.25)';
+      ctx.lineWidth = Math.max(1, w / 480);
+      const horizon = h * 0.56;
+      const numLines = 12;
+      for (let i = -numLines; i <= numLines; i++) {
+        ctx.beginPath();
+        ctx.moveTo(w / 2 + i * (w * 0.04), horizon);
+        ctx.lineTo(w / 2 + i * (w * 0.22), h);
+        ctx.stroke();
+      }
+      const speedOffset = (t * 0.9) % 1;
+      for (let j = 0; j < 8; j++) {
+        const p = (j + speedOffset) / 8;
+        const y = horizon + Math.pow(p, 2.2) * (h - horizon);
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(w, y);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // Glowing rotating geometric core
+      const cx = w * 0.5;
+      const cy = h * 0.42;
+      const baseR = Math.min(w, h) * 0.19;
+
+      const glow = ctx.createRadialGradient(cx, cy, baseR * 0.1, cx, cy, baseR * 1.9);
+      glow.addColorStop(0, 'rgba(56, 189, 248, 0.45)');
+      glow.addColorStop(0.5, 'rgba(168, 85, 247, 0.22)');
+      glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = glow;
+      ctx.fillRect(0, 0, w, h);
+
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(t * 1.1);
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = Math.max(2, w / 220);
+      ctx.beginPath();
+      for (let i = 0; i < 6; i++) {
+        const ang = (i * Math.PI) / 3;
+        const px = Math.cos(ang) * baseR;
+        const py = Math.sin(ang) * baseR;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.stroke();
+
+      ctx.rotate(-t * 2.1);
+      ctx.strokeStyle = '#e879f9';
+      ctx.strokeRect(-baseR * 0.55, -baseR * 0.55, baseR * 1.1, baseR * 1.1);
+      ctx.restore();
+
+      // Orbiting particles
+      for (let i = 0; i < 14; i++) {
+        const ang = t * (0.8 + (i % 3) * 0.4) + i * 0.9;
+        const dist = baseR * (1.2 + (i % 4) * 0.28);
+        const px = cx + Math.cos(ang) * dist;
+        const py = cy + Math.sin(ang) * (dist * 0.55);
+        ctx.fillStyle = i % 2 === 0 ? '#38bdf8' : '#f472b6';
+        ctx.beginPath();
+        ctx.arc(px, py, Math.max(2, w / 240), 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Label text
+      ctx.save();
+      ctx.fillStyle = 'rgba(255,255,255,0.92)';
+      ctx.font = `800 ${Math.round(h * 0.075)}px Inter, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.fillText('GIF STUDIO PRO', cx, h * 0.84);
+      ctx.fillStyle = 'rgba(148,163,184,0.85)';
+      ctx.font = `500 ${Math.round(h * 0.036)}px Inter, sans-serif`;
+      ctx.fillText('OGV / AVI / MP4 / MOV をドロップして変換', cx, h * 0.91);
+      ctx.restore();
+    }
+
+    // =========================================================================
+    // 6. 10 Real-Time Visual Effects Engine (Works for both Preview & Export)
+    // =========================================================================
+    function renderFrameWithEffect(ctx, w, h, t) {
+      // Ensure tempCanvas matches target dimensions
+      if (tempCanvas.width !== w || tempCanvas.height !== h) {
+        tempCanvas.width = w;
+        tempCanvas.height = h;
+      }
+
+      // 1) Draw base source onto tempCtx
+      if (state.sourceType === 'video' && els.sourceVideo.readyState >= 2) {
+        tempCtx.drawImage(els.sourceVideo, 0, 0, w, h);
+      } else {
+        drawDemoFrame(tempCtx, w, h, t);
+      }
+
+      const fx = state.effectId;
+      const intensity = state.fxIntensity;
+      const speed = state.fxSpeed;
+      const phase = (t * speed * 120) % 360;
+
+      ctx.save();
+      ctx.filter = 'none';
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.globalAlpha = 1;
+
+      if (fx === 'none') {
+        ctx.drawImage(tempCanvas, 0, 0, w, h);
+        ctx.restore();
+        return;
+      }
+
+      // 1. ゲーミング・通常（全体が虹色に光る）
+      if (fx === 'gaming_normal') {
+        const sat = 100 + Math.round(intensity * 120);
+        ctx.filter = `hue-rotate(${Math.round(phase)}deg) saturate(${sat}%) brightness(${100 + Math.round(intensity * 15)}%)`;
+        ctx.drawImage(tempCanvas, 0, 0, w, h);
+        ctx.filter = 'none';
+
+        // Diagonal rainbow sheen overlay
+        const grad = ctx.createLinearGradient(0, 0, w, h);
+        for (let i = 0; i <= 6; i++) {
+          const hVal = (phase + i * 60) % 360;
+          grad.addColorStop(i / 6, `hsla(${hVal}, 100%, 55%, ${0.28 * intensity})`);
+        }
+        ctx.globalCompositeOperation = 'screen';
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, w, h);
+      }
+
+      // 2. ゲーミング・真ん中（中央から虹色に光るパルス）
+      else if (fx === 'gaming_center') {
+        ctx.drawImage(tempCanvas, 0, 0, w, h);
+
+        const cx = w / 2;
+        const cy = h / 2;
+        const maxR = Math.hypot(cx, cy);
+        const pulse = 0.85 + 0.15 * Math.sin(t * speed * 5);
+        const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, maxR * pulse);
+        for (let i = 0; i <= 5; i++) {
+          const stop = i / 5;
+          const hVal = (phase - i * 55 + 3600) % 360;
+          const alpha = (1 - stop * 0.88) * 0.75 * intensity;
+          grad.addColorStop(stop, `hsla(${hVal}, 100%, 58%, ${alpha})`);
+        }
+        ctx.globalCompositeOperation = 'screen';
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, w, h);
+
+        // Bright rainbow core ring
+        ctx.beginPath();
+        const ringR = ((t * speed * 0.45) % 1) * maxR * 0.85;
+        ctx.arc(cx, cy, ringR, 0, Math.PI * 2);
+        ctx.strokeStyle = `hsla(${(phase + 180) % 360}, 100%, 65%, ${(1 - ringR / (maxR * 0.85)) * 0.8 * intensity})`;
+        ctx.lineWidth = Math.max(4, w * 0.025 * intensity);
+        ctx.stroke();
+      }
+
+      // 3. ゲーミング・外側（外周から虹色に光るネオンフレーム）
+      else if (fx === 'gaming_outer') {
+        ctx.drawImage(tempCanvas, 0, 0, w, h);
+
+        const cx = w / 2;
+        const cy = h / 2;
+        const maxR = Math.hypot(cx, cy);
+
+        // Outer radial glow
+        const outerGrad = ctx.createRadialGradient(cx, cy, maxR * 0.35, cx, cy, maxR);
+        outerGrad.addColorStop(0, 'rgba(0,0,0,0)');
+        outerGrad.addColorStop(0.55, `hsla(${phase}, 100%, 55%, ${0.22 * intensity})`);
+        outerGrad.addColorStop(0.82, `hsla(${(phase + 120) % 360}, 100%, 55%, ${0.62 * intensity})`);
+        outerGrad.addColorStop(1, `hsla(${(phase + 240) % 360}, 100%, 60%, ${0.95 * intensity})`);
+        ctx.globalCompositeOperation = 'screen';
+        ctx.fillStyle = outerGrad;
+        ctx.fillRect(0, 0, w, h);
+
+        // Animated neon border frame
+        const borderW = Math.max(4, Math.min(w, h) * 0.032 * intensity);
+        const angle = (t * speed * 2) % (Math.PI * 2);
+        const x1 = cx + Math.cos(angle) * w;
+        const y1 = cy + Math.sin(angle) * h;
+        const x2 = cx - Math.cos(angle) * w;
+        const y2 = cy - Math.sin(angle) * h;
+        const borderGrad = ctx.createLinearGradient(x1, y1, x2, y2);
+        for (let i = 0; i <= 6; i++) {
+          borderGrad.addColorStop(i / 6, `hsl(${(phase + i * 60) % 360}, 100%, 58%)`);
+        }
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.strokeStyle = borderGrad;
+        ctx.lineWidth = borderW;
+        ctx.strokeRect(borderW / 2, borderW / 2, w - borderW, h - borderW);
+      }
+
+      // 4. RGBグリッチ
+      else if (fx === 'glitch') {
+        ctx.drawImage(tempCanvas, 0, 0, w, h);
+        const shift = Math.max(2, Math.round(w * 0.018 * intensity * (0.5 + 0.5 * Math.sin(t * speed * 19))));
+
+        // Red & Cyan offset channels
+        ctx.globalCompositeOperation = 'screen';
+        ctx.globalAlpha = 0.5 * intensity;
+        ctx.drawImage(tempCanvas, shift, 0, w, h);
+        ctx.drawImage(tempCanvas, -shift, 0, w, h);
+        ctx.globalAlpha = 1;
+        ctx.globalCompositeOperation = 'source-over';
+
+        // Horizontal slice displacement
+        const slices = 7;
+        for (let i = 0; i < slices; i++) {
+          const seed = Math.sin(t * speed * 23 + i * 17.3);
+          if (Math.abs(seed) > 0.35) {
+            const sy = Math.floor(((i + 0.5) / slices) * h);
+            const sh = Math.max(2, Math.floor(h * (0.02 + Math.abs(seed) * 0.04)));
+            const dx = Math.round(seed * w * 0.06 * intensity);
+            ctx.drawImage(tempCanvas, 0, sy, w, sh, dx, sy, w, sh);
+          }
+        }
+      }
+
+      // 5. VHSレトロ
+      else if (fx === 'vhs') {
+        ctx.filter = `contrast(115%) saturate(${85 + Math.round(intensity * 30)}%) sepia(${Math.round(intensity * 25)}%)`;
+        const jitterX = Math.sin(t * speed * 31) * w * 0.004 * intensity;
+        ctx.drawImage(tempCanvas, jitterX, 0, w, h);
+        ctx.filter = 'none';
+
+        // Scanlines
+        ctx.fillStyle = `rgba(0, 0, 0, ${0.26 * intensity})`;
+        const step = Math.max(2, Math.round(h / 120));
+        for (let y = 0; y < h; y += step * 2) {
+          ctx.fillRect(0, y, w, step);
+        }
+
+        // Tracking bar
+        const barY = ((t * speed * 0.25) % 1) * h;
+        const barGrad = ctx.createLinearGradient(0, barY, 0, barY + h * 0.08);
+        barGrad.addColorStop(0, 'rgba(255,255,255,0)');
+        barGrad.addColorStop(0.5, `rgba(255,255,255,${0.18 * intensity})`);
+        barGrad.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.fillStyle = barGrad;
+        ctx.fillRect(0, barY, w, h * 0.08);
+
+        // VHS REC stamp
+        ctx.fillStyle = `rgba(255, 255, 255, ${0.75 * intensity})`;
+        ctx.font = `700 ${Math.max(12, Math.round(h * 0.04))}px monospace`;
+        ctx.fillText('PLAY ▶', w * 0.04, h * 0.1);
+      }
+
+      // 6. ドット絵（ピクセルアート）
+      else if (fx === 'pixel') {
+        const blockSize = Math.max(3, Math.round((w / 80) * (0.4 + intensity * 1.4)));
+        const pw = Math.max(16, Math.floor(w / blockSize));
+        const ph = Math.max(16, Math.floor(h / blockSize));
+
+        const small = document.createElement('canvas');
+        small.width = pw;
+        small.height = ph;
+        const sctx = small.getContext('2d');
+        sctx.imageSmoothingEnabled = false;
+        sctx.drawImage(tempCanvas, 0, 0, pw, ph);
+
+        ctx.imageSmoothingEnabled = false;
+        ctx.filter = `contrast(120%) saturate(135%)`;
+        ctx.drawImage(small, 0, 0, pw, ph, 0, 0, w, h);
+        ctx.filter = 'none';
+        ctx.imageSmoothingEnabled = true;
+      }
+
+      // 7. サイバーパンク（ネオン）
+      else if (fx === 'cyberpunk') {
+        ctx.filter = `contrast(${115 + Math.round(intensity * 35)}%) saturate(${140 + Math.round(intensity * 80)}%)`;
+        ctx.drawImage(tempCanvas, 0, 0, w, h);
+        ctx.filter = 'none';
+
+        const grad = ctx.createLinearGradient(0, 0, w, h);
+        const shift = 0.5 + 0.25 * Math.sin(t * speed * 2.5);
+        grad.addColorStop(0, `rgba(0, 255, 240, ${0.42 * intensity})`);
+        grad.addColorStop(shift, `rgba(147, 51, 234, ${0.28 * intensity})`);
+        grad.addColorStop(1, `rgba(255, 0, 128, ${0.48 * intensity})`);
+        ctx.globalCompositeOperation = 'color';
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, w, h);
+
+        ctx.globalCompositeOperation = 'screen';
+        ctx.fillStyle = grad;
+        ctx.globalAlpha = 0.35 * intensity;
+        ctx.fillRect(0, 0, w, h);
+      }
+
+      // 8. 万華鏡ミラー（4分割シンメトリー）
+      else if (fx === 'kaleidoscope') {
+        const hw = w / 2;
+        const hh = h / 2;
+        const zoom = 1 + 0.15 * intensity * Math.sin(t * speed * 2);
+
+        const drawQuad = (sx, sy) => {
+          ctx.save();
+          ctx.translate(hw, hh);
+          ctx.scale(sx * zoom, sy * zoom);
+          ctx.drawImage(tempCanvas, 0, 0, w, h, -hw, -hh, hw, hh);
+          ctx.restore();
+        };
+        drawQuad(1, 1);
+        drawQuad(-1, 1);
+        drawQuad(1, -1);
+        drawQuad(-1, -1);
+
+        // Subtle prism tint
+        ctx.globalCompositeOperation = 'screen';
+        const pGrad = ctx.createRadialGradient(hw, hh, 0, hw, hh, Math.hypot(hw, hh));
+        pGrad.addColorStop(0, `hsla(${phase}, 90%, 60%, ${0.22 * intensity})`);
+        pGrad.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = pGrad;
+        ctx.fillRect(0, 0, w, h);
+      }
+
+      // 9. モノクロ映画（フィルム）
+      else if (fx === 'cinema') {
+        ctx.filter = `grayscale(${Math.round(intensity * 100)}%) contrast(${110 + Math.round(intensity * 30)}%) sepia(${Math.round(intensity * 18)}%)`;
+        ctx.drawImage(tempCanvas, 0, 0, w, h);
+        ctx.filter = 'none';
+
+        // Vignette
+        const cx = w / 2;
+        const cy = h / 2;
+        const vig = ctx.createRadialGradient(cx, cy, Math.min(w, h) * 0.25, cx, cy, Math.hypot(cx, cy));
+        vig.addColorStop(0, 'rgba(0,0,0,0)');
+        vig.addColorStop(1, `rgba(0,0,0,${0.75 * intensity})`);
+        ctx.fillStyle = vig;
+        ctx.fillRect(0, 0, w, h);
+
+        // Vertical film scratches
+        ctx.strokeStyle = `rgba(255, 255, 255, ${0.25 * intensity})`;
+        ctx.lineWidth = Math.max(1, w / 800);
+        for (let i = 0; i < 3; i++) {
+          const sx = ((Math.sin(t * speed * 13 + i * 7.1) * 0.5 + 0.5) * w);
+          ctx.beginPath();
+          ctx.moveTo(sx, 0);
+          ctx.lineTo(sx + Math.sin(t * 5 + i) * 3, h);
+          ctx.stroke();
+        }
+      }
+
+      // 10. ミラーウェーブ（水中波紋）
+      else if (fx === 'wave') {
+        const strips = Math.min(80, Math.max(32, Math.round(h / 8)));
+        const stripH = h / strips;
+        const amp = w * 0.025 * intensity;
+        for (let i = 0; i < strips; i++) {
+          const sy = i * stripH;
+          const dx = Math.sin(t * speed * 4.5 + i * 0.35) * amp;
+          ctx.drawImage(tempCanvas, 0, sy, w, stripH + 1, dx, sy, w, stripH + 1);
+        }
+        // Shimmering aqua overlay
+        const wGrad = ctx.createLinearGradient(0, 0, 0, h);
+        wGrad.addColorStop(0, `rgba(56, 189, 248, ${0.18 * intensity})`);
+        wGrad.addColorStop(0.5, `rgba(129, 140, 248, ${0.12 * intensity})`);
+        wGrad.addColorStop(1, `rgba(45, 212, 191, ${0.22 * intensity})`);
+        ctx.globalCompositeOperation = 'screen';
+        ctx.fillStyle = wGrad;
+        ctx.fillRect(0, 0, w, h);
+      }
+
+      ctx.restore();
+    }
+
+    // =========================================================================
+    // 7. Dimension & Estimation Helpers
+    // =========================================================================
+    function getOutputDimensions() {
+      const aspect = state.naturalHeight / Math.max(1, state.naturalWidth);
+      const outW = state.targetWidth;
+      const outH = Math.max(2, Math.round((outW * aspect) / 2) * 2);
+      return { width: outW, height: outH };
+    }
+
+    function updateMetadataUI() {
+      const { width, height } = getOutputDimensions();
+      els.outputDimsLabel.textContent = `出力: ${width} × ${height} px`;
+
+      const clipDur = Math.max(0.2, state.trimEnd - state.trimStart);
+      const effectiveDur = clipDur / state.playbackSpeed;
+      const estFrames = Math.max(2, Math.round(effectiveDur * state.fps));
+      els.estimateSummary.textContent = `${estFrames}フレーム / ${width}×${height}px`;
+
+      if (state.targetWidth >= 3072) {
+        els.resWarningBadge.classList.remove('hidden');
+      } else {
+        els.resWarningBadge.classList.add('hidden');
+      }
+
+      // Sync preview canvas size (capped to 720px wide for smooth 60fps preview)
+      const previewW = Math.min(720, state.naturalWidth);
+      const previewH = Math.max(2, Math.round(previewW * (state.naturalHeight / Math.max(1, state.naturalWidth))));
+      if (els.previewCanvas.width !== previewW || els.previewCanvas.height !== previewH) {
+        els.previewCanvas.width = previewW;
+        els.previewCanvas.height = previewH;
+      }
+    }
+
+    function syncTrimSliders() {
+      const dur = Math.max(0.5, state.duration);
+      els.trimStartRange.max = dur.toFixed(1);
+      els.trimEndRange.max = dur.toFixed(1);
+      els.trimStartRange.value = state.trimStart.toFixed(1);
+      els.trimEndRange.value = state.trimEnd.toFixed(1);
+      els.trimStartVal.textContent = `${state.trimStart.toFixed(1)}s`;
+      els.trimEndVal.textContent = `${state.trimEnd.toFixed(1)}s`;
+      els.totalDurationText.textContent = `${dur.toFixed(2)}s`;
+      updateMetadataUI();
+    }
+
+    // =========================================================================
+    // 8. Build Effects Grid UI
+    // =========================================================================
+    function renderEffectsGrid() {
+      els.effectsGrid.innerHTML = '';
+      for (const fx of EFFECTS) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.dataset.fxId = fx.id;
+        btn.className = `effect-card text-left p-2.5 rounded-xl border border-slate-700/80 bg-slate-950/60 hover:border-slate-500 transition flex flex-col gap-1 ${state.effectId === fx.id ? 'active' : ''}`;
+        btn.innerHTML = `
+          <div class="flex items-center justify-between gap-1">
+            <span class="text-xs font-bold text-slate-100 truncate">${fx.name}</span>
+            <span class="text-[9px] font-extrabold px-1.5 py-0.5 rounded ${fx.badgeColor} shrink-0">${fx.badge}</span>
+          </div>
+          <span class="text-[10px] text-slate-400 leading-tight">${fx.desc}</span>
+        `;
+        btn.addEventListener('click', () => {
+          state.effectId = fx.id;
+          els.activeEffectName.textContent = fx.name;
+          renderEffectsGrid();
+        });
+        els.effectsGrid.appendChild(btn);
+      }
+    }
+
+    // =========================================================================
+    // 9. Video Loading & Demo Switching
+    // =========================================================================
+    const ALLOWED_EXTENSIONS = ['ogv', 'avi', 'mp4', 'mov'];
+
+    function getFileExtension(filename) {
+      const idx = filename.lastIndexOf('.');
+      return idx >= 0 ? filename.slice(idx + 1).toLowerCase() : '';
+    }
+
+    function loadVideoFile(file) {
+      if (!file) return;
+      const ext = getFileExtension(file.name || '');
+      if (!ALLOWED_EXTENSIONS.includes(ext)) {
+        showToast('対応している拡張子は .ogv / .avi / .mp4 / .mov です。', 'error');
+        return;
+      }
+      if (state.videoUrl) {
+        URL.revokeObjectURL(state.videoUrl);
+      }
+      const url = URL.createObjectURL(file);
+      state.videoUrl = url;
+      state.videoName = file.name.replace(/\.[^.]+$/, '') || 'video';
+      els.sourceVideo.src = url;
+      els.sourceVideo.load();
+
+      els.sourceVideo.onloadedmetadata = () => {
+        state.sourceType = 'video';
+        state.naturalWidth = els.sourceVideo.videoWidth || 1280;
+        state.naturalHeight = els.sourceVideo.videoHeight || 720;
+        state.duration = Math.max(0.5, els.sourceVideo.duration || 5.0);
+        state.trimStart = 0;
+        state.trimEnd = Math.min(state.duration, 4.0);
+        state.currentTime = 0;
+        els.sourceVideo.currentTime = 0;
+        els.sourceBadge.textContent = `${file.name} (${state.naturalWidth}×${state.naturalHeight})`;
+        syncTrimSliders();
+        if (state.isPlaying) {
+          els.sourceVideo.play().catch(() => {});
+        }
+        showToast(`動画を読み込みました（${state.naturalWidth}×${state.naturalHeight}）`, 'success');
+      };
+
+      els.sourceVideo.onerror = () => {
+        showToast(`.${ext} ファイルの読み込みに失敗しました。お使いのブラウザが動画内のコーデックに未対応の可能性があります。`, 'error');
+      };
+    }
+
+    function switchToDemoMode() {
+      state.sourceType = 'demo';
+      state.videoName = 'demo_gaming';
+      state.naturalWidth = 1280;
+      state.naturalHeight = 720;
+      state.duration = 5.0;
+      state.trimStart = 0.0;
+      state.trimEnd = 3.0;
+      state.currentTime = 0.0;
+      els.sourceVideo.pause();
+      els.sourceBadge.textContent = '内蔵デモ映像 (1280×720)';
+      syncTrimSliders();
+      showToast('内蔵デモ映像に切り替えました。エフェクトやGIF生成をすぐにお試しいただけます。', 'info');
+    }
+
+    // =========================================================================
+    // 10. Real-Time Preview Loop
+    // =========================================================================
+    function startPreviewLoop() {
+      if (state.rafId) cancelAnimationFrame(state.rafId);
+
+      const tick = (now) => {
+        if (!state.lastFrameTimestamp) state.lastFrameTimestamp = now;
+        const dt = Math.min(0.1, (now - state.lastFrameTimestamp) / 1000);
+        state.lastFrameTimestamp = now;
+
+        if (!state.isEncoding) {
+          if (state.sourceType === 'demo') {
+            if (state.isPlaying) {
+              state.currentTime += dt * state.playbackSpeed;
+              if (state.currentTime >= state.trimEnd || state.currentTime < state.trimStart) {
+                state.currentTime = state.trimStart;
+              }
+            }
+          } else {
+            if (state.isPlaying) {
+              if (els.sourceVideo.paused) {
+                els.sourceVideo.play().catch(() => {});
+              }
+              els.sourceVideo.playbackRate = state.playbackSpeed;
+              if (els.sourceVideo.currentTime >= state.trimEnd || els.sourceVideo.currentTime < state.trimStart - 0.05) {
+                els.sourceVideo.currentTime = state.trimStart;
+              }
+              state.currentTime = els.sourceVideo.currentTime;
+            } else {
+              if (!els.sourceVideo.paused) els.sourceVideo.pause();
+            }
+          }
+
+          els.currentTimeText.textContent = `${state.currentTime.toFixed(2)}s`;
+          renderFrameWithEffect(previewCtx, els.previewCanvas.width, els.previewCanvas.height, state.currentTime);
+        }
+
+        state.rafId = requestAnimationFrame(tick);
+      };
+
+      state.rafId = requestAnimationFrame(tick);
+    }
+
+    // =========================================================================
+    // 11. GIF Generation Pipeline (Async, Non-blocking, High-Res Ready)
+    // =========================================================================
+    function seekVideoTo(timeSec) {
+      return new Promise((resolve) => {
+        const video = els.sourceVideo;
+        if (Math.abs(video.currentTime - timeSec) < 0.015) {
+          resolve();
+          return;
+        }
+        const onSeeked = () => {
+          video.removeEventListener('seeked', onSeeked);
+          resolve();
+        };
+        video.addEventListener('seeked', onSeeked, { once: true });
+        video.currentTime = Math.min(state.duration - 0.01, Math.max(0, timeSec));
+      });
+    }
+
+    async function generateGIF() {
+      if (state.isEncoding) return;
+
+      const { width, height } = getOutputDimensions();
+      const clipDur = Math.max(0.2, state.trimEnd - state.trimStart);
+      const effectiveDur = clipDur / state.playbackSpeed;
+      const frameCount = Math.max(2, Math.round(effectiveDur * state.fps));
+      const frameDelayMs = Math.round(1000 / state.fps);
+
+      state.isEncoding = true;
+      state.cancelRequested = false;
+
+      const wasPlaying = state.isPlaying;
+      if (state.sourceType === 'video') {
+        els.sourceVideo.pause();
+      }
+
+      els.generateGifBtn.disabled = true;
+      els.generateGifBtn.classList.add('opacity-50', 'cursor-not-allowed');
+      els.progressArea.classList.remove('hidden');
+      els.progressBar.style.width = '0%';
+      els.progressPercent.textContent = '0%';
+      els.progressStatus.textContent = `初期化中 (${width}×${height} / ${frameCount}フレーム)...`;
+
+      try {
+        const exportCanvas = document.createElement('canvas');
+        exportCanvas.width = width;
+        exportCanvas.height = height;
+        const exportCtx = exportCanvas.getContext('2d', { willReadFrequently: true });
+
+        const encoder = new FastGIFEncoder(width, height, {
+          loop: state.loop,
+          dither: state.dither
+        });
+
+        for (let i = 0; i < frameCount; i++) {
+          if (state.cancelRequested) {
+            throw new Error('CANCELLED');
+          }
+
+          const progressRatio = frameCount > 1 ? i / (frameCount - 1) : 0;
+          const sampleTime = state.trimStart + progressRatio * clipDur;
+
+          if (state.sourceType === 'video') {
+            await seekVideoTo(sampleTime);
+          }
+
+          renderFrameWithEffect(exportCtx, width, height, sampleTime);
+          const imgData = exportCtx.getImageData(0, 0, width, height);
+          encoder.addFrame(imgData, frameDelayMs);
+
+          const pct = Math.round(((i + 1) / frameCount) * 100);
+          els.progressBar.style.width = `${pct}%`;
+          els.progressPercent.textContent = `${pct}%`;
+          els.progressStatus.textContent = `エンコード中: ${i + 1} / ${frameCount} フレーム (${width}×${height})`;
+
+          // Yield to main thread so progress UI & cancel button stay responsive
+          await new Promise((r) => setTimeout(r, 0));
+        }
+
+        els.progressStatus.textContent = 'GIFファイルを組み立て中...';
+        await new Promise((r) => setTimeout(r, 0));
+
+        const blob = encoder.finish();
+        if (state.lastGifUrl) {
+          URL.revokeObjectURL(state.lastGifUrl);
+        }
+        state.lastGifBlob = blob;
+        state.lastGifUrl = URL.createObjectURL(blob);
+        state.lastGifDataUrl = null;
+
+        els.generatedGifImg.src = state.lastGifUrl;
+        els.outputEmpty.classList.add('hidden');
+        els.outputResult.classList.remove('hidden');
+
+        const sizeKB = (blob.size / 1024).toFixed(1);
+        const sizeText = blob.size >= 1024 * 1024
+          ? `${(blob.size / (1024 * 1024)).toFixed(2)} MB`
+          : `${sizeKB} KB`;
+        els.gifMetaInfo.textContent = `${width}×${height}px ・ ${frameCount}フレーム ・ ${sizeText}`;
+
+        showToast(`GIFの生成が完了しました（${width}×${height} / ${sizeText}）`, 'success');
+      } catch (err) {
+        if (err && err.message === 'CANCELLED') {
+          showToast('GIF生成をキャンセルしました。', 'warning');
+        } else {
+          console.error(err);
+          showToast('GIFの生成中にエラーが発生しました。解像度や長さを下げてお試しください。', 'error');
+        }
+      } finally {
+        state.isEncoding = false;
+        state.cancelRequested = false;
+        els.generateGifBtn.disabled = false;
+        els.generateGifBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+        els.progressArea.classList.add('hidden');
+        if (wasPlaying && state.sourceType === 'video') {
+          els.sourceVideo.play().catch(() => {});
+        }
+      }
+    }
+
+    // =========================================================================
+    // 12. Clipboard Copy & Download Handlers
+    // =========================================================================
+    function blobToDataURL(blob) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = reject;
+        reader.readAsDataURL(blob);
+      });
+    }
+
+    function fallbackTextCopy(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      let ok = false;
+      try {
+        ok = document.execCommand('copy');
+      } catch (_) {
+        ok = false;
+      }
+      ta.remove();
+      return ok;
+    }
+
+    async function handleCopyGif() {
+      if (!state.lastGifBlob) {
+        showToast('先にGIFを生成してください。', 'warning');
+        return;
+      }
+
+      // 1) Try native image/gif clipboard write
+      if (navigator.clipboard && typeof ClipboardItem !== 'undefined') {
+        try {
+          await navigator.clipboard.write([
+            new ClipboardItem({ 'image/gif': state.lastGifBlob })
+          ]);
+          showToast('GIFをクリップボードにコピーしました！', 'success');
+          return;
+        } catch (gifErr) {
+          // 2) Fallback: copy current frame as PNG image to clipboard
+          try {
+            const pngBlob = await new Promise((resolve) =>
+              els.previewCanvas.toBlob(resolve, 'image/png')
+            );
+            if (pngBlob) {
+              await navigator.clipboard.write([
+                new ClipboardItem({ 'image/png': pngBlob })
+              ]);
+              showToast('このブラウザはGIF直接コピー未対応のため、プレビュー画像(PNG)をコピーしました。GIF本体は「GIFを保存」をご利用ください。', 'warning');
+              return;
+            }
+          } catch (_) {
+            // Fall through to Data URL copy
+          }
+        }
+      }
+
+      // 3) Fallback: copy Data URL text
+      await handleCopyDataUrl(true);
+    }
+
+    async function handleCopyDataUrl(isFallback = false) {
+      if (!state.lastGifBlob) {
+        showToast('先にGIFを生成してください。', 'warning');
+        return;
+      }
+      try {
+        if (!state.lastGifDataUrl) {
+          state.lastGifDataUrl = await blobToDataURL(state.lastGifBlob);
+        }
+        let copied = false;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          try {
+            await navigator.clipboard.writeText(state.lastGifDataUrl);
+            copied = true;
+          } catch (_) {
+            copied = fallbackTextCopy(state.lastGifDataUrl);
+          }
+        } else {
+          copied = fallbackTextCopy(state.lastGifDataUrl);
+        }
+
+        if (copied) {
+          showToast(
+            isFallback
+              ? '画像コピーが制限されている環境のため、GIFのData URLをクリップボードにコピーしました。'
+              : 'GIFのData URLをクリップボードにコピーしました！',
+            'success'
+          );
+        } else {
+          showToast('クリップボードへのコピーに失敗しました。「GIFを保存」をご利用ください。', 'error');
+        }
+      } catch (err) {
+        showToast('Data URLの変換に失敗しました。', 'error');
+      }
+    }
+
+    function handleDownloadGif() {
+      if (!state.lastGifUrl) {
+        showToast('先にGIFを生成してください。', 'warning');
+        return;
+      }
+      const { width, height } = getOutputDimensions();
+      const a = document.createElement('a');
+      a.href = state.lastGifUrl;
+      a.download = `${state.videoName}_${state.effectId}_${width}x${height}.gif`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      showToast('GIFファイルのダウンロードを開始しました。', 'success');
+    }
+
+    // =========================================================================
+    // 13. Event Listeners & Init
+    // =========================================================================
+    function bindEvents() {
+      // File input
+      els.videoFileInput.addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (file) loadVideoFile(file);
+        e.target.value = '';
+      });
+
+      // Demo button
+      els.demoModeBtn.addEventListener('click', switchToDemoMode);
+
+      // Drag and Drop
+      ['dragenter', 'dragover'].forEach((ev) => {
+        els.dropZone.addEventListener(ev, (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          els.dragOverlay.classList.remove('hidden');
+        });
+      });
+      ['dragleave', 'drop'].forEach((ev) => {
+        els.dropZone.addEventListener(ev, (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          els.dragOverlay.classList.add('hidden');
+        });
+      });
+      els.dropZone.addEventListener('drop', (e) => {
+        const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+        if (file) loadVideoFile(file);
+      });
+
+      // Play/Pause
+      els.playPauseBtn.addEventListener('click', () => {
+        state.isPlaying = !state.isPlaying;
+        els.playPauseIcon.setAttribute('data-lucide', state.isPlaying ? 'pause' : 'play');
+        if (window.lucide) lucide.createIcons();
+        if (state.sourceType === 'video') {
+          if (state.isPlaying) els.sourceVideo.play().catch(() => {});
+          else els.sourceVideo.pause();
+        }
+      });
+
+      // Jump to trim start
+      els.jumpStartBtn.addEventListener('click', () => {
+        state.currentTime = state.trimStart;
+        if (state.sourceType === 'video') {
+          els.sourceVideo.currentTime = state.trimStart;
+        }
+      });
+
+      // Trim sliders
+      els.trimStartRange.addEventListener('input', (e) => {
+        let val = parseFloat(e.target.value);
+        if (val >= state.trimEnd - 0.2) {
+          val = Math.max(0, state.trimEnd - 0.2);
+          e.target.value = val.toFixed(1);
+        }
+        state.trimStart = val;
+        state.currentTime = val;
+        if (state.sourceType === 'video') els.sourceVideo.currentTime = val;
+        els.trimStartVal.textContent = `${val.toFixed(1)}s`;
+        updateMetadataUI();
+      });
+
+      els.trimEndRange.addEventListener('input', (e) => {
+        let val = parseFloat(e.target.value);
+        if (val <= state.trimStart + 0.2) {
+          val = Math.min(state.duration, state.trimStart + 0.2);
+          e.target.value = val.toFixed(1);
+        }
+        state.trimEnd = val;
+        els.trimEndVal.textContent = `${val.toFixed(1)}s`;
+        updateMetadataUI();
+      });
+
+      // Resolution buttons
+      els.resolutionGrid.querySelectorAll('.res-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          els.resolutionGrid.querySelectorAll('.res-btn').forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+          state.targetWidth = parseInt(btn.dataset.res, 10);
+          updateMetadataUI();
+        });
+      });
+
+      // Effect sliders
+      els.fxIntensityRange.addEventListener('input', (e) => {
+        const val = parseInt(e.target.value, 10);
+        state.fxIntensity = val / 100;
+        els.fxIntensityVal.textContent = `${val}%`;
+      });
+
+      els.fxSpeedRange.addEventListener('input', (e) => {
+        const val = parseFloat(e.target.value);
+        state.fxSpeed = val;
+        els.fxSpeedVal.textContent = `${val.toFixed(2).replace(/\.00$/, '.0')}x`;
+      });
+
+      // Export selects & toggles
+      els.fpsSelect.addEventListener('change', (e) => {
+        state.fps = parseInt(e.target.value, 10);
+        updateMetadataUI();
+      });
+      els.speedSelect.addEventListener('change', (e) => {
+        state.playbackSpeed = parseFloat(e.target.value);
+        updateMetadataUI();
+      });
+      els.ditherToggle.addEventListener('change', (e) => {
+        state.dither = e.target.checked;
+      });
+      els.loopToggle.addEventListener('change', (e) => {
+        state.loop = e.target.checked;
+      });
+
+      // Generate & Cancel
+      els.generateGifBtn.addEventListener('click', generateGIF);
+      els.cancelEncodeBtn.addEventListener('click', () => {
+        state.cancelRequested = true;
+      });
+
+      // Output Actions
+      els.copyGifBtn.addEventListener('click', handleCopyGif);
+      els.downloadGifBtn.addEventListener('click', handleDownloadGif);
+      els.copyDataUrlBtn.addEventListener('click', () => handleCopyDataUrl(false));
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      renderEffectsGrid();
+      bindEvents();
+      syncTrimSliders();
+      startPreviewLoop();
+      if (window.lucide) lucide.createIcons();
+    });
+  </script>
+</body>
+</html>
