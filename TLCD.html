@@ -1,0 +1,2029 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>車内LCD案内板シミュレーター（315系通常 / 313系LCD運賃表ワンマン・営業キロ計算・音声合成）</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <style>
+    :root {
+      --line-color: #7c3f8c; /* Minobu-style purple default */
+      --line-color-light: #a855b8;
+      --line-color-dark: #582a65;
+      --jr-orange: #ff7f1f;
+      --jr-orange-dark: #e66200;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Yu Gothic UI", "Yu Gothic", "Meiryo", "Noto Sans JP", sans-serif;
+      background: #0f172a;
+      color: #f1f5f9;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+
+    /* Monitor Bezel */
+    .lcd-bezel {
+      background: linear-gradient(180deg, #1e293b 0%, #090d16 100%);
+      border: 2px solid #334155;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
+
+    /* 315-Series Style Screen Base */
+    .lcd-screen {
+      background: #f1f2f4;
+      color: #111827;
+      position: relative;
+      overflow: hidden;
+      min-height: 410px;
+      border: 1px solid #020617;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .jr-top-stripe {
+      height: 10px;
+      background: linear-gradient(90deg, #ff9933 0%, #ff7f1f 45%, #ff6600 100%);
+      box-shadow: 0 1px 2px rgba(0,0,0,0.2);
+    }
+
+    .jr-header {
+      background: linear-gradient(180deg, #ffffff 0%, #f3f4f6 65%, #e5e7eb 100%);
+      border-bottom: 2px solid #9ca3af;
+    }
+
+    .jr-line-color-bg { background-color: var(--line-color); }
+    .jr-line-color-border { border-color: var(--line-color); }
+    .jr-line-color-text { color: var(--line-color); }
+
+    /* JR Central Station Numbering Square (CC 01 style) */
+    .st-num-box {
+      border: 3px solid var(--line-color);
+      border-top-width: 7px;
+      border-bottom-width: 7px;
+      background: #ffffff;
+      color: #111827;
+      border-radius: 3px;
+      line-height: 1;
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-width: 58px;
+      height: 62px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.15);
+    }
+
+    .st-num-mini {
+      border: 1.5px solid var(--line-color);
+      border-top-width: 3px;
+      border-bottom-width: 3px;
+      background: #ffffff;
+      color: #111827;
+      border-radius: 2px;
+      line-height: 1.05;
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 1px 3px;
+      min-width: 28px;
+    }
+    .st-num-mini.passed {
+      border-color: #9ca3af;
+      color: #6b7280;
+      background: #f3f4f6;
+    }
+
+    /* Vertical Japanese Station Name */
+    .vertical-jp {
+      writing-mode: vertical-rl;
+      text-orientation: upright;
+      letter-spacing: 0.08em;
+      line-height: 1.1;
+    }
+
+    /* Diagonal English Station Name */
+    .diagonal-en {
+      transform: rotate(-60deg);
+      transform-origin: bottom left;
+      white-space: nowrap;
+      display: inline-block;
+    }
+
+    /* Thick Glossy Route Arrow Bar */
+    .route-bar-passed {
+      background: linear-gradient(180deg, #e5e7eb 0%, #b8bec7 45%, #9ca3af 100%);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.7), 0 2px 3px rgba(0,0,0,0.15);
+    }
+
+    .route-bar-active {
+      background: linear-gradient(180deg, var(--line-color-light) 0%, var(--line-color) 48%, var(--line-color-dark) 100%);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.45), 0 2px 4px rgba(0,0,0,0.2);
+    }
+
+    /* Animated Chevron inside Route Bar */
+    @keyframes chevron-pulse {
+      0%, 100% { transform: translateX(0); opacity: 1; filter: drop-shadow(0 0 3px rgba(37,99,235,0.5)); }
+      50% { transform: translateX(3px); opacity: 0.8; filter: drop-shadow(0 0 5px rgba(220,38,38,0.65)); }
+    }
+    .chevron-anim {
+      animation: chevron-pulse 1.15s ease-in-out infinite;
+    }
+
+    /* Sliding Door Animation */
+    @keyframes door-open-left {
+      0%, 18% { transform: translateX(0); }
+      55%, 82% { transform: translateX(-34px); }
+      100% { transform: translateX(0); }
+    }
+    @keyframes door-open-right {
+      0%, 18% { transform: translateX(0); }
+      55%, 82% { transform: translateX(34px); }
+      100% { transform: translateX(0); }
+    }
+    .door-leaf-left.is-open { animation: door-open-left 3.6s ease-in-out infinite; }
+    .door-leaf-right.is-open { animation: door-open-right 3.6s ease-in-out infinite; }
+
+    @keyframes orange-arrow-left {
+      0%, 100% { transform: translateX(0); }
+      50% { transform: translateX(-8px); }
+    }
+    @keyframes orange-arrow-right {
+      0%, 100% { transform: translateX(0); }
+      50% { transform: translateX(8px); }
+    }
+    .orange-arrow-l { animation: orange-arrow-left 0.9s ease-in-out infinite; }
+    .orange-arrow-r { animation: orange-arrow-right 0.9s ease-in-out infinite; }
+
+    /* One-man mode pulse */
+    @keyframes pulse-dot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.92); }
+    }
+    .animate-pulse-dot { animation: pulse-dot 1.1s ease-in-out infinite; }
+
+    @keyframes slide-fade {
+      0% { opacity: 0; transform: translateY(4px); }
+      100% { opacity: 1; transform: translateY(0); }
+    }
+    .view-enter { animation: slide-fade 0.22s ease-out; }
+
+    @keyframes fare-flash {
+      0% { box-shadow: 0 0 0 0 rgba(255, 127, 31, 0.85); }
+      100% { box-shadow: 0 0 0 6px rgba(255, 127, 31, 0); }
+    }
+    .fare-updated { animation: fare-flash 0.9s ease-out; }
+
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    /* Train Information separator */
+    .info-divider-bar {
+      background: linear-gradient(180deg, #e5e7eb 0%, #d1d5db 100%);
+      border-top: 1px solid #9ca3af;
+      border-bottom: 1px solid #9ca3af;
+    }
+
+    /* Subtle dark scrollbars inside panel */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.25); }
+    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.45); border-radius: 999px; }
+
+    /* JR Central 313-Series One-Man LCD Fare Display */
+    .lcd-313-wrap {
+      background: #070d18;
+      color: #f8fafc;
+      display: flex;
+      flex-direction: column;
+      min-height: 410px;
+    }
+    .lcd-313-header {
+      background: linear-gradient(180deg, #102a5c 0%, #0a1b3d 100%);
+      border-bottom: 3px solid #ff7f1f;
+    }
+    .fare-313-cell {
+      background: linear-gradient(180deg, #0d1629 0%, #080f1d 100%);
+      border: 1.5px solid #2b4372;
+      border-radius: 3px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      min-height: 76px;
+    }
+    .fare-313-cell.inactive {
+      background: #09101d;
+      border-color: #19243a;
+      opacity: 0.42;
+    }
+    .fare-313-top {
+      display: flex;
+      align-items: center;
+      background: #13316b;
+      border-bottom: 1px solid #2b4372;
+    }
+    .fare-313-num {
+      background: #f59e0b;
+      color: #090d16;
+      font-weight: 900;
+      min-width: 28px;
+      text-align: center;
+      padding: 2px 4px;
+      font-size: 13px;
+      line-height: 1.1;
+    }
+    .fare-313-cell.inactive .fare-313-top {
+      background: #10192b;
+    }
+    .fare-313-cell.inactive .fare-313-num {
+      background: #24324d;
+      color: #64748b;
+    }
+    .fare-313-yen {
+      color: #fde047;
+      text-shadow: 0 1px 4px rgba(253, 224, 71, 0.25);
+    }
+    .lcd-313-lamp-on {
+      background: linear-gradient(180deg, #ef4444 0%, #b91c1c 100%);
+      box-shadow: 0 0 12px rgba(239, 68, 68, 0.7);
+      border-color: #fca5a5;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Top App Bar -->
+  <header class="w-full max-w-6xl mx-auto px-3 sm:px-6 pt-3 pb-2 flex flex-wrap items-center justify-between gap-2">
+    <div class="flex items-center gap-2.5">
+      <div class="w-8 h-8 rounded-lg flex items-center justify-center text-white font-black text-xs shadow" style="background: linear-gradient(135deg, #ff7f1f, #ea580c);">
+        315
+      </div>
+      <div>
+        <h1 class="text-sm sm:text-base font-bold leading-tight text-white">車内LCDシミュレーター（315系風）</h1>
+        <p class="text-[11px] text-slate-400 leading-tight">通常（315系風） / ワンマン（313系LCD運賃表風）・営業キロ計算</p>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-2">
+      <!-- Mode Switch -->
+      <div class="bg-slate-800/90 border border-slate-700 p-1 rounded-xl flex items-center gap-1" role="group" aria-label="表示モード切替">
+        <button id="btnModeNormal" type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold transition-all">
+          通常モード
+        </button>
+        <button id="btnModeOneMan" type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold transition-all">
+          ワンマンモード
+        </button>
+      </div>
+
+      <!-- Quick Mute -->
+      <button id="btnQuickAudio" type="button" class="px-3 py-1.5 rounded-xl text-xs font-bold border transition-all flex items-center gap-1.5">
+        <svg id="iconAudioOn" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+        <svg id="iconAudioOff" class="w-4 h-4 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
+        <span id="quickAudioLabel">音声ON</span>
+      </button>
+    </div>
+  </header>
+
+  <main class="w-full max-w-6xl mx-auto px-3 sm:px-6 pb-10 flex-1 flex flex-col gap-4">
+
+    <!-- LCD Bezel -->
+    <section class="lcd-bezel rounded-2xl p-2.5 sm:p-4">
+      <div id="lcdScreen" class="lcd-screen rounded-lg shadow-inner">
+        <!-- Dynamic LCD View -->
+      </div>
+
+      <!-- Speech Subtitle Strip -->
+      <div class="mt-2.5 bg-slate-900/95 border border-slate-700/80 rounded-lg px-3 py-2 flex items-center gap-2.5 min-h-[40px]">
+        <div class="flex items-center gap-1.5 shrink-0">
+          <span id="speakDot" class="w-2.5 h-2.5 rounded-full bg-slate-600 transition-colors"></span>
+          <span id="speakStateLabel" class="text-[11px] font-bold text-slate-400">待機中</span>
+        </div>
+        <p id="announcementSubtitle" class="text-xs text-slate-200 leading-snug truncate flex-1">
+          「つぎのフェーズ」や「もう一度放送」を押すと、チャイムと音声合成が再生されます。
+        </p>
+        <button id="btnStopSpeakTop" type="button" class="text-[11px] font-semibold px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 shrink-0 transition">
+          停止
+        </button>
+      </div>
+    </section>
+
+    <!-- Control Console -->
+    <section class="bg-slate-900/95 border border-slate-800 rounded-2xl overflow-hidden shadow-xl">
+      <!-- Tabs -->
+      <div class="flex border-b border-slate-800 bg-slate-950/60 overflow-x-auto no-scrollbar">
+        <button type="button" data-tab="control" class="panel-tab px-4 py-3 text-xs sm:text-sm font-bold whitespace-nowrap border-b-2 transition">
+          運行操作
+        </button>
+        <button type="button" data-tab="fare" class="panel-tab px-4 py-3 text-xs sm:text-sm font-bold whitespace-nowrap border-b-2 transition">
+          営業キロ・運賃設定
+        </button>
+        <button type="button" data-tab="editor" class="panel-tab px-4 py-3 text-xs sm:text-sm font-bold whitespace-nowrap border-b-2 transition">
+          路線・駅エディタ
+        </button>
+        <button type="button" data-tab="voice" class="panel-tab px-4 py-3 text-xs sm:text-sm font-bold whitespace-nowrap border-b-2 transition">
+          音声合成・チャイム
+        </button>
+      </div>
+
+      <!-- Tab: Operations Control -->
+      <div id="tab-control" class="p-4 sm:p-5 space-y-4">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <div class="lg:col-span-7 space-y-3">
+            <div class="text-xs font-bold text-slate-400">進行コントロール</div>
+            <div class="flex flex-wrap gap-2">
+              <button id="btnPrevPhase" type="button" class="px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-700 text-xs sm:text-sm font-bold transition active:scale-[0.98]">
+                ◀ 前へ
+              </button>
+              <button id="btnNextPhase" type="button" class="px-4 py-2.5 rounded-xl text-white text-xs sm:text-sm font-bold shadow transition active:scale-[0.98]" style="background: linear-gradient(180deg, #ff8d33 0%, #ea580c 100%);">
+                つぎのフェーズ ▶
+              </button>
+              <button id="btnNextStation" type="button" class="px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-700 text-xs sm:text-sm font-bold transition active:scale-[0.98]">
+                次の駅へ ⏭
+              </button>
+              <button id="btnAutoRun" type="button" class="px-3.5 py-2.5 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/40 text-xs sm:text-sm font-bold transition">
+                ▶ 自動運行
+              </button>
+              <button id="btnReverse" type="button" class="px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs sm:text-sm font-bold transition">
+                ⇄ 折り返し
+              </button>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2 pt-1">
+              <button id="btnReplay" type="button" class="px-3 py-2 rounded-lg bg-sky-600/20 hover:bg-sky-600/30 text-sky-300 border border-sky-500/40 text-xs font-bold transition">
+                🔊 もう一度放送
+              </button>
+              <button id="btnMannerBroadcast" type="button" class="px-3 py-2 rounded-lg bg-amber-600/20 hover:bg-amber-600/30 text-amber-300 border border-amber-500/40 text-xs font-bold transition">
+                📢 マナー・両替放送
+              </button>
+              <button id="btnStopRequest" type="button" class="px-3 py-2 rounded-lg bg-rose-600/20 hover:bg-rose-600/30 text-rose-300 border border-rose-500/40 text-xs font-bold transition">
+                🔔 次止まります（ブザー）
+              </button>
+              <button id="btnToggleDoorSide" type="button" class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 text-xs font-bold transition">
+                ドア開側を切替
+              </button>
+            </div>
+          </div>
+
+          <div class="lg:col-span-5 grid grid-cols-2 gap-3 bg-slate-950/50 border border-slate-800 rounded-xl p-3">
+            <div>
+              <label for="selLang" class="block text-[11px] font-bold text-slate-400 mb-1">表示言語</label>
+              <select id="selLang" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-2 text-xs text-white focus:outline-none focus:ring-2 focus:ring-orange-500">
+                <option value="auto">自動切替 (漢→ひ→En)</option>
+                <option value="ja">漢字（日本語）</option>
+                <option value="hira">ひらがな</option>
+                <option value="en">English</option>
+              </select>
+            </div>
+
+            <div>
+              <label for="selSubView" class="block text-[11px] font-bold text-slate-400 mb-1">通常モード画面</label>
+              <select id="selSubView" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-2 text-xs text-white focus:outline-none focus:ring-2 focus:ring-orange-500">
+                <option value="auto">自動切替（315系風）</option>
+                <option value="route">路線図（縦書き/斜め）</option>
+                <option value="info">運行情報</option>
+                <option value="door">ドア開案内（アニメ）</option>
+              </select>
+            </div>
+
+            <div>
+              <label for="selAutoInterval" class="block text-[11px] font-bold text-slate-400 mb-1">自動運行間隔</label>
+              <select id="selAutoInterval" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-2 text-xs text-white focus:outline-none focus:ring-2 focus:ring-orange-500">
+                <option value="5">5秒 / フェーズ</option>
+                <option value="8" selected>8秒 / フェーズ</option>
+                <option value="12">12秒 / フェーズ</option>
+                <option value="18">18秒 / フェーズ</option>
+              </select>
+            </div>
+
+            <div>
+              <label for="inpThemeColor" class="block text-[11px] font-bold text-slate-400 mb-1">路線カラー</label>
+              <div class="flex items-center gap-1.5">
+                <button type="button" data-color="#7c3f8c" class="color-chip w-6 h-6 rounded-full border-2 border-white/70" style="background:#7c3f8c" title="身延線風パープル"></button>
+                <button type="button" data-color="#f97316" class="color-chip w-6 h-6 rounded-full border-2 border-transparent" style="background:#f97316" title="東海道線風オレンジ"></button>
+                <button type="button" data-color="#1d4ed8" class="color-chip w-6 h-6 rounded-full border-2 border-transparent" style="background:#1d4ed8" title="中央線風ブルー"></button>
+                <button type="button" data-color="#16a34a" class="color-chip w-6 h-6 rounded-full border-2 border-transparent" style="background:#16a34a" title="太多線風グリーン"></button>
+                <input id="inpThemeColor" type="color" value="#7c3f8c" class="w-7 h-7 bg-transparent border-0 cursor-pointer rounded" title="カスタムカラー" />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="pt-1">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-xs font-bold text-slate-400">停車駅ジャンプ（クリックで移動）</span>
+            <span id="phaseBadgeControl" class="text-[11px] font-bold px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700"></span>
+          </div>
+          <div id="stationJumpBar" class="flex flex-wrap gap-1.5"></div>
+        </div>
+      </div>
+
+      <!-- Tab: Fare & Operating Kilometers (営業キロ・運賃設定) -->
+      <div id="tab-fare" class="p-4 sm:p-5 hidden space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-sm font-bold text-white">営業キロに基づく運賃計算ルール</h2>
+            <p class="text-[11px] text-slate-400">「営業キロ＝〇円」の距離帯テーブル制、または「初乗り＋〇kmごとに〇円」のキロ単価制を切り替えられます。</p>
+          </div>
+          <label class="inline-flex items-center gap-2 text-xs text-slate-200 bg-slate-800 border border-slate-700 px-3 py-1.5 rounded-lg cursor-pointer">
+            <input id="chkShowKmInFare" type="checkbox" class="accent-orange-500" checked />
+            <span>運賃表に営業キロ(km)を表示</span>
+          </label>
+        </div>
+
+        <!-- Rule Mode Selector -->
+        <div class="flex flex-wrap gap-2">
+          <button id="btnFareModeTier" type="button" class="px-4 py-2 rounded-xl text-xs font-bold border transition">
+            距離帯テーブル制（〇kmまで＝〇円）
+          </button>
+          <button id="btnFareModeLinear" type="button" class="px-4 py-2 rounded-xl text-xs font-bold border transition">
+            キロ単価制（初乗り＋〇kmごと加算）
+          </button>
+        </div>
+
+        <!-- Tiered Table Settings -->
+        <div id="panelFareTier" class="bg-slate-950/50 border border-slate-800 rounded-xl p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-slate-300">営業キロ帯テーブル（昇順で自動判定）</span>
+            <button id="btnAddTier" type="button" class="px-2.5 py-1 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-emerald-300 text-xs font-bold">
+              ＋ 距離帯を追加
+            </button>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs text-left border-collapse">
+              <thead>
+                <tr class="text-slate-400 border-b border-slate-800">
+                  <th class="py-1.5 px-2">営業キロ 上限（km以下）</th>
+                  <th class="py-1.5 px-2">運賃（円）</th>
+                  <th class="py-1.5 px-2 w-20 text-center">削除</th>
+                </tr>
+              </thead>
+              <tbody id="fareTierBody" class="divide-y divide-slate-800/70"></tbody>
+            </table>
+          </div>
+          <div class="flex justify-end">
+            <button id="btnApplyTiers" type="button" class="px-4 py-2 rounded-lg text-white text-xs font-bold" style="background:#ea580c;">
+              距離帯を保存して運賃表に反映
+            </button>
+          </div>
+        </div>
+
+        <!-- Linear Per-Km Settings -->
+        <div id="panelFareLinear" class="bg-slate-950/50 border border-slate-800 rounded-xl p-4 hidden space-y-3">
+          <div class="grid grid-cols-2 sm:grid-cols-5 gap-3">
+            <div>
+              <label for="inpBaseFare" class="block text-[11px] font-bold text-slate-400 mb-1">初乗り運賃（円）</label>
+              <input id="inpBaseFare" type="number" min="0" step="10" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-2 text-xs text-white tabular-nums" />
+            </div>
+            <div>
+              <label for="inpBaseKm" class="block text-[11px] font-bold text-slate-400 mb-1">初乗り区間（kmまで）</label>
+              <input id="inpBaseKm" type="number" min="0" step="0.1" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-2 text-xs text-white tabular-nums" />
+            </div>
+            <div>
+              <label for="inpUnitKm" class="block text-[11px] font-bold text-slate-400 mb-1">加算単位（kmごと）</label>
+              <input id="inpUnitKm" type="number" min="0.1" step="0.1" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-2 text-xs text-white tabular-nums" />
+            </div>
+            <div>
+              <label for="inpUnitYen" class="block text-[11px] font-bold text-slate-400 mb-1">加算金額（円）</label>
+              <input id="inpUnitYen" type="number" min="0" step="1" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-2 text-xs text-white tabular-nums" />
+            </div>
+            <div>
+              <label for="selRoundMode" class="block text-[11px] font-bold text-slate-400 mb-1">端数処理（10円単位）</label>
+              <select id="selRoundMode" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-2 text-xs text-white">
+                <option value="ceil10">10円未満 切り上げ</option>
+                <option value="round10">10円単位 四捨五入</option>
+                <option value="floor10">10円未満 切り捨て</option>
+                <option value="exact">1円単位そのまま</option>
+              </select>
+            </div>
+          </div>
+          <div class="text-[11px] text-slate-400">
+            例：初乗り150円（3.0kmまで）、以降1.0kmごとに20円加算（10円未満切り上げ） → 5.4kmなら 150 + 3×20 = ¥210。
+          </div>
+          <div class="flex justify-end">
+            <button id="btnApplyLinear" type="button" class="px-4 py-2 rounded-lg text-white text-xs font-bold" style="background:#ea580c;">
+              単価設定を保存して運賃表に反映
+            </button>
+          </div>
+        </div>
+
+        <!-- Live Calculation Test Preview -->
+        <div class="bg-slate-950/40 border border-slate-800 rounded-xl p-3.5">
+          <div class="text-xs font-bold text-amber-300 mb-2">試算プレビュー（現在の路線・乗車駅から現在ターゲット駅まで）</div>
+          <div id="farePreviewList" class="flex flex-wrap gap-2 text-xs"></div>
+        </div>
+      </div>
+
+      <!-- Tab: Route & Station Editor -->
+      <div id="tab-editor" class="p-4 sm:p-5 hidden space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="text-xs font-bold text-slate-400">プリセット:</span>
+            <button id="btnPresetMinobu" type="button" class="px-3 py-1.5 rounded-lg bg-purple-700/30 hover:bg-purple-700/45 border border-purple-500/50 text-purple-200 text-xs font-bold transition">
+              身延線風サンプル（315系動画風）
+            </button>
+            <button id="btnPresetLocal" type="button" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-bold transition">
+              ローカル線サンプル（ワンマン向け）
+            </button>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="btnAddStation" type="button" class="px-3 py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-emerald-300 text-xs font-bold transition">
+              ＋ 駅を追加
+            </button>
+            <button id="btnSaveRoute" type="button" class="px-3.5 py-1.5 rounded-lg text-white text-xs font-bold transition" style="background:#ea580c;">
+              保存して反映
+            </button>
+          </div>
+        </div>
+
+        <!-- Line Metadata -->
+        <div class="grid grid-cols-2 sm:grid-cols-6 gap-3 bg-slate-950/50 border border-slate-800 rounded-xl p-3">
+          <div>
+            <label for="inpLineName" class="block text-[11px] font-bold text-slate-400 mb-1">路線名</label>
+            <input id="inpLineName" type="text" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white" />
+          </div>
+          <div>
+            <label for="inpLineCode" class="block text-[11px] font-bold text-slate-400 mb-1">路線記号</label>
+            <input id="inpLineCode" type="text" maxlength="3" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white" />
+          </div>
+          <div>
+            <label for="inpTrainType" class="block text-[11px] font-bold text-slate-400 mb-1">種別（日）</label>
+            <input id="inpTrainType" type="text" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white" />
+          </div>
+          <div>
+            <label for="inpTrainTypeEn" class="block text-[11px] font-bold text-slate-400 mb-1">種別（英）</label>
+            <input id="inpTrainTypeEn" type="text" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white" />
+          </div>
+          <div>
+            <label for="inpDestOverride" class="block text-[11px] font-bold text-slate-400 mb-1">行先上書き（任意）</label>
+            <input id="inpDestOverride" type="text" placeholder="空欄なら終着駅" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white" />
+          </div>
+          <div>
+            <label for="inpCurrentCar" class="block text-[11px] font-bold text-slate-400 mb-1">表示号車</label>
+            <input id="inpCurrentCar" type="number" min="1" max="12" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white tabular-nums" />
+          </div>
+
+          <div class="col-span-2 sm:col-span-3">
+            <label for="inpInfoJa" class="block text-[11px] font-bold text-slate-400 mb-1">運行情報 / お知らせ（日本語）</label>
+            <textarea id="inpInfoJa" rows="2" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white"></textarea>
+          </div>
+          <div class="col-span-2 sm:col-span-3">
+            <label for="inpInfoEn" class="block text-[11px] font-bold text-slate-400 mb-1">運行情報 / Train Information（English）</label>
+            <textarea id="inpInfoEn" rows="2" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white"></textarea>
+          </div>
+        </div>
+
+        <!-- Stations Table -->
+        <div class="overflow-x-auto border border-slate-800 rounded-xl">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="bg-slate-950/80 text-slate-400 border-b border-slate-800">
+                <th class="p-2 font-bold w-14">番号</th>
+                <th class="p-2 font-bold min-w-[105px]">駅名</th>
+                <th class="p-2 font-bold min-w-[105px]">ひらがな</th>
+                <th class="p-2 font-bold min-w-[115px]">English</th>
+                <th class="p-2 font-bold w-24">営業キロ(km)</th>
+                <th class="p-2 font-bold w-20">ドア側</th>
+                <th class="p-2 font-bold w-28">ワンマン降車</th>
+                <th class="p-2 font-bold min-w-[110px]">乗換</th>
+                <th class="p-2 font-bold w-24 text-center">並替 / 削除</th>
+              </tr>
+            </thead>
+            <tbody id="stationEditorBody" class="divide-y divide-slate-800/80 bg-slate-900/40"></tbody>
+          </table>
+        </div>
+        <p class="text-[11px] text-slate-400">
+          ※ 「営業キロ(km)」は起点からの累積キロ数を入力してください。2駅間の差の絶対値（例：10.7km - 3.9km = 6.8km）から「営業キロ・運賃設定」タブのルールで自動計算されます。
+        </p>
+      </div>
+
+      <!-- Tab: Voice & Chime -->
+      <div id="tab-voice" class="p-4 sm:p-5 hidden space-y-4">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="bg-slate-950/50 border border-slate-800 rounded-xl p-4 space-y-3">
+            <div class="flex items-center justify-between">
+              <h2 class="text-sm font-bold text-white">音声合成（Web Speech API）</h2>
+              <label class="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+                <input id="chkBilingualVoice" type="checkbox" class="rounded accent-orange-500" checked />
+                <span>英語放送も続ける</span>
+              </label>
+            </div>
+
+            <div>
+              <label for="selVoiceJa" class="block text-[11px] font-bold text-slate-400 mb-1">日本語ボイス</label>
+              <select id="selVoiceJa" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-2 text-xs text-white">
+                <option value="">（自動選択・日本語優先）</option>
+              </select>
+            </div>
+
+            <div>
+              <label for="selVoiceEn" class="block text-[11px] font-bold text-slate-400 mb-1">英語ボイス</label>
+              <select id="selVoiceEn" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-2 text-xs text-white">
+                <option value="">（自動選択・英語優先）</option>
+              </select>
+            </div>
+
+            <div class="grid grid-cols-3 gap-3 pt-1">
+              <div>
+                <div class="flex justify-between text-[11px] text-slate-400 mb-1">
+                  <span>速度</span><span id="valRate" class="tabular-nums text-slate-200">1.0</span>
+                </div>
+                <input id="rngRate" type="range" min="0.7" max="1.4" step="0.05" value="1.0" class="w-full accent-orange-500" />
+              </div>
+              <div>
+                <div class="flex justify-between text-[11px] text-slate-400 mb-1">
+                  <span>高さ</span><span id="valPitch" class="tabular-nums text-slate-200">1.0</span>
+                </div>
+                <input id="rngPitch" type="range" min="0.7" max="1.3" step="0.05" value="1.0" class="w-full accent-orange-500" />
+              </div>
+              <div>
+                <div class="flex justify-between text-[11px] text-slate-400 mb-1">
+                  <span>音量</span><span id="valVol" class="tabular-nums text-slate-200">100%</span>
+                </div>
+                <input id="rngVol" type="range" min="0" max="1" step="0.05" value="1.0" class="w-full accent-orange-500" />
+              </div>
+            </div>
+            <p id="ttsSupportNote" class="text-[11px] text-slate-400"></p>
+          </div>
+
+          <div class="bg-slate-950/50 border border-slate-800 rounded-xl p-4 space-y-3">
+            <h2 class="text-sm font-bold text-white">車内チャイム（Web Audio API）</h2>
+            <div class="flex gap-2">
+              <select id="selChime" class="flex-1 bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-2 text-xs text-white">
+                <option value="jr2">2音チャイム（ピンポーン）</option>
+                <option value="melody4">4音メロディ風チャイム</option>
+                <option value="oneman">ワンマン案内ベル</option>
+                <option value="none">チャイムなし</option>
+              </select>
+              <button id="btnTestChime" type="button" class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-slate-200 transition">
+                試聴
+              </button>
+            </div>
+
+            <div class="pt-2 border-t border-slate-800 space-y-2">
+              <label for="txtCustomAnnounce" class="block text-xs font-bold text-slate-300">手動アナウンス（自由入力）</label>
+              <textarea id="txtCustomAnnounce" rows="2" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white" placeholder="例：ご乗車ありがとうございます。この電車は普通、甲府行きです。"></textarea>
+              <div class="flex gap-2">
+                <button id="btnSpeakCustom" type="button" class="px-3.5 py-2 rounded-lg text-white text-xs font-bold transition" style="background:#ea580c;">
+                  チャイム付きで放送
+                </button>
+                <button id="btnStopSpeak" type="button" class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 text-xs font-bold transition">
+                  停止
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <script>
+    (() => {
+      "use strict";
+
+      const STORAGE_KEY = "train_lcd_315_sim_v2";
+
+      // Default preset inspired by the 315-series Minobu Line mockup (sample editable km)
+      const PRESET_MINOBU = {
+        lineName: "身延線（サンプル）",
+        lineCode: "CC",
+        trainType: "普通",
+        trainTypeEn: "Local",
+        destOverride: "甲府",
+        destOverrideHira: "こうふ",
+        destOverrideEn: "Kōfu",
+        color: "#7c3f8c",
+        currentCar: 1,
+        infoJa: "【運行情報】本日は平常通り運転しております。最新の運行状況は鉄道各社のホームページをご確認ください。",
+        infoEn: "[Train Information] Trains are currently operating on schedule. Please check the official website for the latest updates.",
+        stations: [
+          { code: "00", name: "富士", hira: "ふじ", en: "Fuji", km: 0.0, door: "left", exit: "all", transfer: "東海道線" },
+          { code: "01", name: "柚木", hira: "ゆのき", en: "Yunoki", km: 1.5, door: "left", exit: "front", transfer: "" },
+          { code: "02", name: "竪堀", hira: "たてぼり", en: "Tatebori", km: 2.8, door: "right", exit: "front", transfer: "" },
+          { code: "03", name: "入山瀬", hira: "いりやませ", en: "Iriyamase", km: 5.6, door: "left", exit: "front", transfer: "" },
+          { code: "04", name: "富士根", hira: "ふじね", en: "Fujine", km: 8.0, door: "left", exit: "front", transfer: "" },
+          { code: "05", name: "源道寺", hira: "げんどうじ", en: "Gendōji", km: 9.3, door: "right", exit: "front", transfer: "" },
+          { code: "06", name: "富士宮", hira: "ふじのみや", en: "Fujinomiya", km: 10.7, door: "left", exit: "all", transfer: "" },
+          { code: "07", name: "西富士宮", hira: "にしふじのみや", en: "Nishi-Fujinomiya", km: 11.9, door: "left", exit: "all", transfer: "" }
+        ]
+      };
+
+      const PRESET_LOCAL = {
+        lineName: "ローカル線（サンプル）",
+        lineCode: "LR",
+        trainType: "ワンマン普通",
+        trainTypeEn: "Local (One-Man)",
+        destOverride: "",
+        destOverrideHira: "",
+        destOverrideEn: "",
+        color: "#16a34a",
+        currentCar: 1,
+        infoJa: "【ワンマン列車のご案内】無人駅では一番前のドアからお降りください。整理券と運賃は運賃箱にお入れください。",
+        infoEn: "[One-Man Train] At unstaffed stations, please exit through the front door and place your ticket and fare into the fare box.",
+        stations: [
+          { code: "01", name: "あかつき", hira: "あかつき", en: "Akatsuki", km: 0.0, door: "left", exit: "all", transfer: "本線" },
+          { code: "02", name: "清流橋", hira: "せいりゅうばし", en: "Seiryūbashi", km: 3.1, door: "left", exit: "front", transfer: "" },
+          { code: "03", name: "杉の里", hira: "すぎのさと", en: "Suginosato", km: 6.4, door: "right", exit: "front", transfer: "" },
+          { code: "04", name: "美谷", hira: "みたに", en: "Mitani", km: 10.2, door: "left", exit: "all", transfer: "町営バス" },
+          { code: "05", name: "霧ヶ峰口", hira: "きりがみねぐち", en: "Kirigamineguchi", km: 14.8, door: "left", exit: "front", transfer: "" },
+          { code: "06", name: "ほたる野", hira: "ほたるの", en: "Hotaruno", km: 18.6, door: "right", exit: "front", transfer: "" },
+          { code: "07", name: "高山温泉", hira: "たかやまおんせん", en: "Takayama-Onsen", km: 23.5, door: "left", exit: "all", transfer: "ロープウェイ" }
+        ]
+      };
+
+      const DEFAULT_FARE_CONFIG = {
+        mode: "tier", // "tier" | "linear"
+        showKm: true,
+        tiers: [
+          { maxKm: 3.0, yen: 150 },
+          { maxKm: 6.0, yen: 190 },
+          { maxKm: 10.0, yen: 200 },
+          { maxKm: 15.0, yen: 240 },
+          { maxKm: 20.0, yen: 330 },
+          { maxKm: 25.0, yen: 420 },
+          { maxKm: 30.0, yen: 510 }
+        ],
+        linear: {
+          baseFare: 150,
+          baseKm: 3.0,
+          unitKm: 1.0,
+          unitYen: 20,
+          roundMode: "ceil10" // ceil10 | round10 | floor10 | exact
+        }
+      };
+
+      const PHASES = ["next", "approaching", "arrived"];
+      const PHASE_META = {
+        next: { ja: "つぎは", hira: "つぎは", en: "Next", badge: "つぎは（走行中）" },
+        approaching: { ja: "まもなく", hira: "まもなく", en: "Arriving at", badge: "まもなく（接近中）" },
+        arrived: { ja: "ただいま", hira: "ただいま", en: "Now stopping at", badge: "ただいま（停車中）" }
+      };
+
+      let state = {
+        mode: "normal", // "normal" | "oneman"
+        route: clone(PRESET_MINOBU),
+        fareConfig: clone(DEFAULT_FARE_CONFIG),
+        stationIndex: 1,
+        phaseIndex: 0,
+        langPref: "auto", // auto | ja | hira | en
+        cycleLangIndex: 0,
+        subViewPref: "auto", // auto | route | info | door
+        cycleSubViewIndex: 0, // 0: route, 1: info, 2: door
+        infoLangToggle: 0,
+        autoRun: false,
+        autoIntervalSec: 8,
+        stopRequested: false,
+        fareFlash: false,
+        audioEnabled: true,
+        bilingualVoice: true,
+        chimePreset: "jr2",
+        voiceJaName: "",
+        voiceEnName: "",
+        rate: 1.0,
+        pitch: 1.0,
+        volume: 1.0,
+        activeTab: "control"
+      };
+
+      let autoRunTimer = null;
+      let cycleTimer = null;
+      let audioCtx = null;
+      let lastSpokenKey = "";
+
+      function clone(o) { return JSON.parse(JSON.stringify(o)); }
+
+      function escapeHtml(str) {
+        return String(str ?? "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      function adjustColor(hex, factor) {
+        const clean = hex.replace("#", "");
+        if (clean.length !== 6) return hex;
+        const r = Math.min(255, Math.max(0, Math.round(parseInt(clean.slice(0, 2), 16) * factor)));
+        const g = Math.min(255, Math.max(0, Math.round(parseInt(clean.slice(2, 4), 16) * factor)));
+        const b = Math.min(255, Math.max(0, Math.round(parseInt(clean.slice(4, 6), 16) * factor)));
+        return "#" + [r, g, b].map(v => v.toString(16).padStart(2, "0")).join("");
+      }
+
+      function applyThemeColor(hex) {
+        document.documentElement.style.setProperty("--line-color", hex);
+        document.documentElement.style.setProperty("--line-color-light", adjustColor(hex, 1.32));
+        document.documentElement.style.setProperty("--line-color-dark", adjustColor(hex, 0.72));
+      }
+
+      function showToast(msg, type = "info") {
+        const container = document.getElementById("toastContainer");
+        const el = document.createElement("div");
+        const colors = {
+          info: "bg-slate-800 border-slate-600 text-slate-100",
+          success: "bg-emerald-900/95 border-emerald-500/60 text-emerald-100",
+          warn: "bg-amber-900/95 border-amber-500/60 text-amber-100"
+        };
+        el.className = `px-3.5 py-2 rounded-xl border shadow-lg text-xs font-semibold view-enter ${colors[type] || colors.info}`;
+        el.textContent = msg;
+        container.appendChild(el);
+        setTimeout(() => {
+          el.style.opacity = "0";
+          el.style.transition = "opacity 0.25s ease";
+          setTimeout(() => el.remove(), 260);
+        }, 2300);
+      }
+
+      function saveToStorage() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({
+            route: state.route,
+            fareConfig: state.fareConfig,
+            chimePreset: state.chimePreset
+          }));
+        } catch (_) {}
+      }
+
+      function loadFromStorage() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return;
+          const saved = JSON.parse(raw);
+          if (saved.route && Array.isArray(saved.route.stations) && saved.route.stations.length >= 2) {
+            state.route = saved.route;
+            state.stationIndex = Math.min(state.stationIndex, state.route.stations.length - 1);
+          }
+          if (saved.fareConfig) {
+            state.fareConfig = Object.assign(clone(DEFAULT_FARE_CONFIG), saved.fareConfig);
+          }
+          if (saved.chimePreset) state.chimePreset = saved.chimePreset;
+        } catch (_) {}
+      }
+
+      // ============================
+      // 営業キロ & Fare Calculator
+      // ============================
+      function calcDistanceKm(fromIdx, toIdx) {
+        const a = Number(state.route.stations[fromIdx]?.km || 0);
+        const b = Number(state.route.stations[toIdx]?.km || 0);
+        return Math.max(0, Math.abs(b - a));
+      }
+
+      function roundYen(val, mode) {
+        if (mode === "ceil10") return Math.ceil(val / 10) * 10;
+        if (mode === "round10") return Math.round(val / 10) * 10;
+        if (mode === "floor10") return Math.floor(val / 10) * 10;
+        return Math.round(val);
+      }
+
+      function calcFareFromKm(km) {
+        const cfg = state.fareConfig;
+        if (cfg.mode === "linear") {
+          const l = cfg.linear || DEFAULT_FARE_CONFIG.linear;
+          const baseFare = Math.max(0, Number(l.baseFare) || 0);
+          const baseKm = Math.max(0, Number(l.baseKm) || 0);
+          const unitKm = Math.max(0.1, Number(l.unitKm) || 1);
+          const unitYen = Math.max(0, Number(l.unitYen) || 0);
+          if (km <= baseKm) return roundYen(baseFare, l.roundMode);
+          const steps = Math.ceil((km - baseKm - 1e-9) / unitKm);
+          return roundYen(baseFare + steps * unitYen, l.roundMode);
+        } else {
+          // Tiered table
+          const sorted = [...(cfg.tiers || [])].sort((x, y) => Number(x.maxKm) - Number(y.maxKm));
+          if (sorted.length === 0) return 150;
+          for (const t of sorted) {
+            if (km <= Number(t.maxKm) + 1e-9) return Math.max(0, Number(t.yen) || 0);
+          }
+          // Exceeded highest tier -> return highest
+          return Math.max(0, Number(sorted[sorted.length - 1].yen) || 0);
+        }
+      }
+
+      function getCurrentLang() {
+        if (state.langPref !== "auto") return state.langPref;
+        return ["ja", "hira", "en"][state.cycleLangIndex % 3];
+      }
+
+      function getCurrentSubView() {
+        if (state.subViewPref !== "auto") return state.subViewPref;
+        if (state.phaseIndex === 1) return "door"; // Approaching automatically shows door animation!
+        return state.cycleSubViewIndex % 2 === 0 ? "route" : "info";
+      }
+
+      function getDestinationLabel(lang) {
+        const last = state.route.stations[state.route.stations.length - 1];
+        const overJa = state.route.destOverride?.trim();
+        const overHira = state.route.destOverrideHira?.trim();
+        const overEn = state.route.destOverrideEn?.trim();
+
+        if (lang === "en") return `Bound for ${overEn || overJa || last.en}`;
+        if (lang === "hira") return `${overHira || overJa || last.hira} ゆき`;
+        return `${overJa || last.name} 行`;
+      }
+
+      // ============================
+      // Web Audio API Chime Engine
+      // ============================
+      function ensureAudioCtx() {
+        if (!audioCtx) {
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          if (!Ctx) return null;
+          audioCtx = new Ctx();
+        }
+        if (audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
+        return audioCtx;
+      }
+
+      function playTone(ctx, freq, startOffset, duration, type = "sine", peakGain = 0.16) {
+        const now = ctx.currentTime + startOffset;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.exponentialRampToValueAtTime(peakGain * Math.max(0.05, state.volume), now + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + duration + 0.02);
+      }
+
+      function playChime(preset = state.chimePreset) {
+        return new Promise((resolve) => {
+          if (preset === "none" || !state.audioEnabled) { resolve(); return; }
+          const ctx = ensureAudioCtx();
+          if (!ctx) { resolve(); return; }
+
+          let totalMs = 0;
+          if (preset === "jr2") {
+            playTone(ctx, 659.25, 0.0, 0.55, "sine", 0.22);
+            playTone(ctx, 1318.5, 0.0, 0.35, "triangle", 0.04);
+            playTone(ctx, 523.25, 0.42, 0.85, "sine", 0.22);
+            playTone(ctx, 1046.5, 0.42, 0.45, "triangle", 0.04);
+            totalMs = 1220;
+          } else if (preset === "melody4") {
+            playTone(ctx, 523.25, 0.0, 0.32, "sine", 0.18);
+            playTone(ctx, 659.25, 0.24, 0.32, "sine", 0.18);
+            playTone(ctx, 783.99, 0.48, 0.32, "sine", 0.18);
+            playTone(ctx, 1046.5, 0.72, 0.75, "sine", 0.2);
+            totalMs = 1380;
+          } else if (preset === "oneman") {
+            playTone(ctx, 783.99, 0.0, 0.22, "triangle", 0.18);
+            playTone(ctx, 783.99, 0.22, 0.22, "triangle", 0.16);
+            playTone(ctx, 659.25, 0.46, 0.65, "sine", 0.2);
+            totalMs = 1040;
+          } else if (preset === "buzzer") {
+            playTone(ctx, 880, 0.0, 0.24, "sine", 0.22);
+            playTone(ctx, 698.46, 0.22, 0.45, "sine", 0.22);
+            totalMs = 660;
+          }
+          setTimeout(resolve, totalMs);
+        });
+      }
+
+      // ============================
+      // Web Speech API TTS Engine
+      // ============================
+      let voicesList = [];
+
+      function populateVoices() {
+        if (!("speechSynthesis" in window)) {
+          document.getElementById("ttsSupportNote").textContent = "このブラウザは音声合成に対応していません。チャイムと字幕のみ動作します。";
+          return;
+        }
+        voicesList = window.speechSynthesis.getVoices() || [];
+        const selJa = document.getElementById("selVoiceJa");
+        const selEn = document.getElementById("selVoiceEn");
+        const prevJa = state.voiceJaName || selJa.value;
+        const prevEn = state.voiceEnName || selEn.value;
+        selJa.innerHTML = `<option value="">（自動選択・日本語優先）</option>`;
+        selEn.innerHTML = `<option value="">（自動選択・英語優先）</option>`;
+        voicesList.forEach(v => {
+          const opt = document.createElement("option");
+          opt.value = v.name;
+          opt.textContent = `${v.name} (${v.lang})`;
+          if (v.lang.toLowerCase().startsWith("ja")) selJa.appendChild(opt);
+          else if (v.lang.toLowerCase().startsWith("en")) selEn.appendChild(opt);
+        });
+        if (prevJa) selJa.value = prevJa;
+        if (prevEn) selEn.value = prevEn;
+        const jaCount = voicesList.filter(v => v.lang.toLowerCase().startsWith("ja")).length;
+        document.getElementById("ttsSupportNote").textContent = jaCount > 0
+          ? `利用可能な日本語ボイス: ${jaCount}件`
+          : "日本語ボイスが見つかりません（既定の音声を使用）。";
+      }
+
+      if ("speechSynthesis" in window) {
+        populateVoices();
+        window.speechSynthesis.onvoiceschanged = populateVoices;
+      }
+
+      function pickVoice(langPrefix, preferredName) {
+        if (preferredName) {
+          const found = voicesList.find(v => v.name === preferredName);
+          if (found) return found;
+        }
+        return voicesList.find(v => v.lang.toLowerCase().startsWith(langPrefix)) || null;
+      }
+
+      function setSpeakIndicator(speaking, subtitleText) {
+        const dot = document.getElementById("speakDot");
+        const label = document.getElementById("speakStateLabel");
+        const sub = document.getElementById("announcementSubtitle");
+        if (typeof subtitleText === "string") sub.textContent = subtitleText;
+        if (speaking) {
+          dot.className = "w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse-dot";
+          label.textContent = "放送中";
+          label.className = "text-[11px] font-bold text-emerald-300";
+        } else {
+          dot.className = "w-2.5 h-2.5 rounded-full bg-slate-600";
+          label.textContent = state.audioEnabled ? "待機中" : "ミュート";
+          label.className = "text-[11px] font-bold text-slate-400";
+        }
+      }
+
+      function stopSpeech() {
+        if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+        setSpeakIndicator(false);
+      }
+
+      async function speakAnnouncement(jaText, enText = "", chimePreset = state.chimePreset) {
+        stopSpeech();
+        const combined = enText ? `${jaText} / ${enText}` : jaText;
+        setSpeakIndicator(true, combined);
+        if (!state.audioEnabled) {
+          setTimeout(() => setSpeakIndicator(false, combined), 1300);
+          return;
+        }
+        await playChime(chimePreset);
+        if (!("speechSynthesis" in window)) {
+          setTimeout(() => setSpeakIndicator(false, combined), 1100);
+          return;
+        }
+        const queue = [{ text: jaText, lang: "ja-JP", preferred: state.voiceJaName }];
+        if (state.bilingualVoice && enText) {
+          queue.push({ text: enText, lang: "en-US", preferred: state.voiceEnName });
+        }
+        const runNext = (idx) => {
+          if (idx >= queue.length) { setSpeakIndicator(false, combined); return; }
+          const item = queue[idx];
+          const utter = new SpeechSynthesisUtterance(item.text);
+          utter.lang = item.lang;
+          const v = pickVoice(item.lang.slice(0, 2), item.preferred);
+          if (v) utter.voice = v;
+          utter.rate = state.rate;
+          utter.pitch = state.pitch;
+          utter.volume = state.volume;
+          utter.onend = () => runNext(idx + 1);
+          utter.onerror = () => runNext(idx + 1);
+          window.speechSynthesis.speak(utter);
+        };
+        runNext(0);
+      }
+
+      function buildAnnouncement() {
+        const st = state.route.stations[state.stationIndex];
+        const destJa = state.route.destOverride?.trim() || state.route.stations[state.route.stations.length - 1].name;
+        const phase = PHASES[state.phaseIndex];
+        const doorJa = st.door === "right" ? "右側" : "左側";
+        const doorEn = st.door === "right" ? "right" : "left";
+        const trJa = st.transfer ? ` ${st.transfer}は、お乗り換えです。` : "";
+        const trEn = st.transfer ? ` Please transfer here for ${st.transfer}.` : "";
+
+        if (state.mode === "oneman") {
+          const frontOnly = st.exit === "front";
+          if (phase === "next") {
+            return {
+              ja: `次は、${st.name}、${st.name}です。${frontOnly ? "一番前のドアからお降りください。整理券をお取りの方は、運賃表で運賃をお確かめください。" : "すべてのドアが開きます。"}お出口は${doorJa}です。`,
+              en: `The next station is ${st.en}. Doors on the ${doorEn} side will open.`
+            };
+          } else if (phase === "approaching") {
+            return {
+              ja: `まもなく、${st.name}、${st.name}です。${frontOnly ? "前のドアだけが開きます。整理券と運賃を運賃箱にお入れください。" : "すべてのドアが開きます。きっぷ・運賃は駅の改札口でお渡しください。"}${trJa}お出口は${doorJa}です。`,
+              en: `Arriving at ${st.en}. ${frontOnly ? "Please exit through the front door." : "All doors will open."} Doors on the ${doorEn} side will open.`
+            };
+          } else {
+            return {
+              ja: `${st.name}、${st.name}に到着いたしました。${frontOnly ? "前のドアが開きます。" : "開くドアにご注意ください。"}`,
+              en: `This is ${st.en}. Please watch your step.`
+            };
+          }
+        }
+
+        if (phase === "next") {
+          const ja = state.stationIndex <= 1
+            ? `ご乗車ありがとうございます。${state.route.trainType}、${destJa}行きです。次は、${st.name}、${st.name}です。お出口は${doorJa}です。${trJa}`
+            : `次は、${st.name}、${st.name}です。お出口は${doorJa}です。${trJa}`;
+          return { ja, en: `The next station is ${st.en}. Doors on the ${doorEn} side will open.${trEn}` };
+        } else if (phase === "approaching") {
+          return {
+            ja: `まもなく、${st.name}、${st.name}です。お出口は${doorJa}です。${trJa}お降りの方は、お忘れ物のないようご注意ください。`,
+            en: `Arriving at ${st.en}. Doors on the ${doorEn} side will open.${trEn}`
+          };
+        } else {
+          return {
+            ja: `${st.name}、${st.name}です。開くドアにご注意ください。`,
+            en: `This is ${st.en}. Please watch your step.`
+          };
+        }
+      }
+
+      function announceCurrentState(force = false) {
+        const key = `${state.mode}-${state.stationIndex}-${state.phaseIndex}-${state.route.lineName}`;
+        if (!force && key === lastSpokenKey) return;
+        lastSpokenKey = key;
+        const { ja, en } = buildAnnouncement();
+        speakAnnouncement(ja, en, state.chimePreset);
+      }
+
+      // ============================
+      // 315-Series LCD Rendering
+      // ============================
+      function renderLCD() {
+        const screen = document.getElementById("lcdScreen");
+        screen.innerHTML = state.mode === "oneman" ? renderOneManScreen() : renderNormalScreen();
+        renderControlSync();
+      }
+
+      function renderHeader(lang, isOneMan = false) {
+        const st = state.route.stations[state.stationIndex];
+        const phase = PHASES[state.phaseIndex];
+        const typeLabel = lang === "en" ? (state.route.trainTypeEn || state.route.trainType) : state.route.trainType;
+        const destLabel = getDestinationLabel(lang);
+        const phaseLabel = isOneMan ? PHASE_META[phase].ja : (PHASE_META[phase][lang] || PHASE_META[phase].ja);
+        const stMain = lang === "en" ? st.en : lang === "hira" ? st.hira : st.name;
+
+        return `
+          <div class="jr-top-stripe w-full"></div>
+          <div class="jr-header px-3 sm:px-6 pt-2 pb-2.5">
+            <!-- Top Row: Type + Dest + Car No. -->
+            <div class="flex items-center justify-between gap-2 mb-1">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <span class="px-2.5 sm:px-3.5 py-0.5 rounded bg-neutral-900 text-white text-xs sm:text-base font-black tracking-wide shrink-0 shadow-sm">
+                  ${escapeHtml(typeLabel)}
+                </span>
+                ${isOneMan ? `<span class="px-2 py-0.5 rounded bg-amber-400 text-neutral-950 text-[11px] sm:text-xs font-black shrink-0">ワンマン</span>` : ``}
+                <span class="text-sm sm:text-xl font-bold text-neutral-900 truncate">${escapeHtml(destLabel)}</span>
+              </div>
+
+              <div class="flex items-end gap-1.5 shrink-0">
+                <div class="flex flex-col items-end leading-none pb-0.5">
+                  <span class="text-[10px] sm:text-xs font-bold text-neutral-700">${lang === "en" ? "Car No." : "号車"}</span>
+                </div>
+                <div class="w-8 h-8 sm:w-10 sm:h-10 rounded bg-neutral-600 text-white flex items-center justify-center text-lg sm:text-2xl font-black tabular-nums shadow-inner">
+                  ${state.route.currentCar || 1}
+                </div>
+              </div>
+            </div>
+
+            <!-- Main Station Name Row -->
+            <div class="flex items-center justify-between gap-3">
+              <div class="text-base sm:text-2xl font-bold text-neutral-900 shrink-0 w-20 sm:w-28">
+                ${escapeHtml(phaseLabel)}
+              </div>
+
+              <div class="flex-1 text-center min-w-0">
+                <div class="text-3xl sm:text-5xl font-black tracking-wide text-neutral-950 leading-none truncate py-1">
+                  ${escapeHtml(stMain)}
+                </div>
+              </div>
+
+              <div class="flex items-center gap-2 shrink-0 justify-end">
+                <div class="st-num-box">
+                  <span class="text-[11px] sm:text-xs font-black tracking-wider mt-0.5">${escapeHtml(state.route.lineCode)}</span>
+                  <span class="text-xl sm:text-2xl font-black tabular-nums mt-0.5">${escapeHtml(st.code)}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      function renderNormalScreen() {
+        const lang = getCurrentLang();
+        const subView = getCurrentSubView();
+        let bodyHtml = "";
+
+        if (subView === "info") bodyHtml = renderInfoBody();
+        else if (subView === "door") bodyHtml = renderDoorBody();
+        else bodyHtml = renderRouteBody(lang);
+
+        return `
+          ${renderHeader(lang, false)}
+          <div class="flex-1 flex flex-col bg-[#f1f2f4] view-enter">
+            ${bodyHtml}
+          </div>
+        `;
+      }
+
+      function renderInfoBody() {
+        const showEn = state.langPref === "en" || (state.langPref === "auto" && state.infoLangToggle % 2 === 1);
+        const message = showEn ? (state.route.infoEn || state.route.infoJa) : (state.route.infoJa || state.route.infoEn);
+
+        return `
+          <div class="info-divider-bar py-1 text-center text-sm sm:text-lg font-bold text-neutral-900 tracking-wide">
+            運行情報 / Train Information
+          </div>
+          <div class="flex-1 p-5 sm:p-8 flex flex-col justify-between">
+            <p class="text-lg sm:text-2xl font-bold text-neutral-950 leading-relaxed whitespace-pre-line">
+              ${escapeHtml(message)}
+            </p>
+            <div class="text-right text-sm sm:text-base font-bold text-neutral-700 tabular-nums mt-4">
+              1/1
+            </div>
+          </div>
+        `;
+      }
+
+      function renderRouteBody(lang) {
+        const stations = state.route.stations;
+        const targetIdx = state.stationIndex;
+
+        // Calculate percentage where the chevron arrow sits (just before target station)
+        const count = stations.length;
+        const pctPerSlot = 100 / count;
+        const arrowPct = Math.max(2, Math.min(92, (targetIdx) * pctPerSlot - pctPerSlot * 0.1));
+
+        const colsHtml = stations.map((s, idx) => {
+          const isPassed = idx < targetIdx || (idx === targetIdx && state.phaseIndex === 2);
+          const isTarget = idx === targetIdx;
+          const label = lang === "en" ? s.en : lang === "hira" ? s.hira : s.name;
+
+          return `
+            <div class="flex-1 min-w-[66px] sm:min-w-[82px] flex flex-col items-center relative">
+              <!-- Station Name Area -->
+              <div class="h-32 sm:h-40 w-full flex items-end justify-center pb-2 relative">
+                ${lang === "en" ? `
+                  <div class="absolute bottom-2 left-1/2 -translate-x-1 w-0 h-0">
+                    <span class="diagonal-en text-sm sm:text-lg font-bold ${isPassed ? 'text-neutral-400' : 'text-neutral-950'}">
+                      ${escapeHtml(label)}
+                    </span>
+                  </div>
+                ` : `
+                  <div class="vertical-jp text-lg sm:text-2xl font-bold ${isPassed ? 'text-neutral-400' : 'text-neutral-950'}">
+                    ${escapeHtml(label)}
+                  </div>
+                `}
+              </div>
+
+              <!-- Mini Station Numbering Badge -->
+              <div class="mb-1.5">
+                <div class="st-num-mini ${isPassed ? 'passed' : ''}">
+                  <span class="text-[8px] font-black leading-none">${escapeHtml(state.route.lineCode)}</span>
+                  <span class="text-[11px] font-black tabular-nums leading-none mt-0.5">${escapeHtml(s.code)}</span>
+                </div>
+              </div>
+
+              <!-- Bar Segment + White Marker -->
+              <div class="w-full h-9 sm:h-11 relative flex items-center">
+                <div class="w-full h-7 sm:h-9 ${isPassed ? 'route-bar-passed' : 'route-bar-active'} ${idx === 0 ? 'rounded-l' : ''}"></div>
+                <div class="w-4 h-4 sm:w-5 sm:h-5 bg-white border ${isPassed ? 'border-neutral-400' : 'border-neutral-700'} rounded-[2px] absolute left-1/2 -translate-x-1/2 z-10 shadow-sm ${isTarget ? 'ring-2 ring-amber-400 scale-110' : ''}"></div>
+              </div>
+            </div>
+          `;
+        }).join("");
+
+        return `
+          <div class="flex-1 flex flex-col justify-end pb-7 pt-4 px-3 sm:px-6 overflow-x-auto">
+            <div class="flex items-end min-w-[540px] max-w-5xl mx-auto w-full relative pr-6">
+              ${colsHtml}
+
+              <!-- Right Arrowhead on Route Bar -->
+              <div class="absolute right-0 bottom-0 h-9 sm:h-11 w-6 flex items-center pointer-events-none">
+                <svg class="w-6 h-9 sm:h-11" viewBox="0 0 24 44" preserveAspectRatio="none">
+                  <polygon points="0,4 24,22 0,40" fill="var(--line-color)" />
+                </svg>
+              </div>
+
+              <!-- Animated Moving Chevron -->
+              <div class="absolute bottom-1 sm:bottom-1.5 z-20 pointer-events-none chevron-anim transition-all duration-500"
+                   style="left: calc(${arrowPct}% - 10px);">
+                <svg class="w-7 h-7 sm:w-8 sm:h-8" viewBox="0 0 32 32">
+                  <path d="M4 3 L18 16 L4 29 L11 29 L25 16 L11 3 Z" fill="${state.phaseIndex === 1 ? '#dc2626' : '#2563eb'}" stroke="#ffffff" stroke-width="2" />
+                </svg>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      function renderDoorBody() {
+        const st = state.route.stations[state.stationIndex];
+        const isLeft = st.door === "left";
+
+        return `
+          <!-- Blue Banner -->
+          <div class="w-full py-1.5 text-center font-bold text-sm sm:text-xl text-blue-700 bg-gradient-to-b from-blue-50 to-blue-100 border-b border-blue-200">
+            ${isLeft ? "左側のドアが開きます / Doors on the left side will open." : "右側のドアが開きます / Doors on the right side will open."}
+          </div>
+
+          <!-- Sliding Door Visual -->
+          <div class="flex-1 bg-white flex flex-col justify-between">
+            <div class="flex-1 flex items-center justify-center gap-5 sm:gap-10 px-4 py-3 relative">
+              <!-- Left Orange Arrow -->
+              <div class="${isLeft ? 'orange-arrow-l opacity-100' : 'opacity-20'}">
+                <svg class="w-16 h-16 sm:w-24 sm:h-24" viewBox="0 0 100 100">
+                  <polygon points="10,50 48,14 48,34 90,34 90,66 48,66 48,86" fill="#ff7f1f" />
+                </svg>
+              </div>
+
+              <!-- Door Frame -->
+              <div class="relative w-44 h-44 sm:w-56 sm:h-52 bg-neutral-100 border-x-4 border-t-4 border-neutral-300 overflow-hidden flex items-center justify-center shadow-inner">
+                <!-- Behind Door Warning Text -->
+                <div class="text-center leading-tight px-2 select-none">
+                  <div class="text-red-600 font-black text-sm sm:text-base">ドアにご注意</div>
+                  <div class="text-red-600 font-black text-xs sm:text-sm tracking-wide">WATCH YOUR</div>
+                  <div class="text-red-600 font-black text-xs sm:text-sm tracking-wide">STEP / HANDS</div>
+                </div>
+
+                <!-- Left Door Leaf -->
+                <div class="door-leaf-left is-open absolute top-0 left-0 w-1/2 h-full bg-gradient-to-r from-neutral-200 to-neutral-100 border-r-2 border-neutral-700 flex items-start justify-center pt-5 px-2.5">
+                  <div class="w-full h-24 sm:h-28 rounded-md border-[3px] border-neutral-600 bg-white shadow-inner"></div>
+                </div>
+                <!-- Right Door Leaf -->
+                <div class="door-leaf-right is-open absolute top-0 right-0 w-1/2 h-full bg-gradient-to-l from-neutral-200 to-neutral-100 border-l-2 border-neutral-700 flex items-start justify-center pt-5 px-2.5">
+                  <div class="w-full h-24 sm:h-28 rounded-md border-[3px] border-neutral-600 bg-white shadow-inner"></div>
+                </div>
+              </div>
+
+              <!-- Right Orange Arrow -->
+              <div class="${!isLeft ? 'orange-arrow-r opacity-100' : 'opacity-20'}">
+                <svg class="w-16 h-16 sm:w-24 sm:h-24" viewBox="0 0 100 100">
+                  <polygon points="90,50 52,14 52,34 10,34 10,66 52,66 52,86" fill="#ff7f1f" />
+                </svg>
+              </div>
+            </div>
+
+            <!-- Yellow Caution Strips -->
+            <div class="grid grid-cols-2 gap-6 sm:gap-14 px-3 sm:px-6 pb-2.5">
+              <div class="bg-[#ffe600] text-neutral-950 font-black text-sm sm:text-xl py-1.5 text-center rounded-sm shadow-sm">
+                ドア引込まれにご注意
+              </div>
+              <div class="bg-[#ffe600] text-neutral-950 font-black text-sm sm:text-xl py-1.5 text-center rounded-sm shadow-sm">
+                Caution
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      // ============================
+      // One-Man Mode (315-Series Style Fare Table)
+      // ============================
+      function renderOneManScreen() {
+        const stations = state.route.stations;
+        const st = stations[state.stationIndex];
+        const phase = PHASES[state.phaseIndex];
+        const frontOnly = st.exit === "front";
+        const doorJa = st.door === "right" ? "右側のドア" : "左側のドア";
+        const destLabel = getDestinationLabel("ja");
+        const maxActiveIdx = Math.max(0, state.stationIndex - 1);
+
+        // 313系LCD運賃表示器: 4x3 (12コマ) 基本、駅数が多い場合は自動拡張 (最大20コマ)
+        const activeCount = Math.max(1, stations.length - 1);
+        const totalSlots = activeCount <= 12 ? 12 : activeCount <= 16 ? 16 : 20;
+        const gridColsClass = totalSlots >= 16 ? "grid-cols-2 sm:grid-cols-4 lg:grid-cols-5" : "grid-cols-2 sm:grid-cols-4";
+
+        const cells = [];
+        for (let i = 0; i < totalSlots; i++) {
+          const isActive = i <= maxActiveIdx && i < stations.length;
+          const fromSt = stations[i];
+          const km = isActive ? calcDistanceKm(i, state.stationIndex) : 0;
+          const fare = isActive ? calcFareFromKm(km) : 0;
+          const numLabel = i === 0 ? "0" : String(i);
+
+          cells.push(`
+            <div class="fare-313-cell ${isActive ? '' : 'inactive'} ${isActive && state.fareFlash ? 'fare-updated' : ''}">
+              <div class="fare-313-top">
+                <span class="fare-313-num tabular-nums">${numLabel}</span>
+                <span class="px-1.5 py-0.5 text-[11px] sm:text-xs font-bold text-white truncate flex-1">
+                  ${isActive && fromSt ? escapeHtml(fromSt.name) : ''}
+                </span>
+              </div>
+              <div class="flex-1 px-2 py-1.5 flex flex-col justify-between">
+                <div class="flex items-center justify-between text-[10px] leading-none">
+                  ${isActive && fromSt && fromSt.exit === 'all' ? `<span class="text-sky-300 font-bold">整理券なし</span>` : `<span></span>`}
+                  ${isActive && state.fareConfig.showKm ? `<span class="text-slate-300 font-bold tabular-nums">${km.toFixed(1)}km</span>` : `<span></span>`}
+                </div>
+                <div class="text-right leading-none mt-1">
+                  <span class="${isActive ? 'fare-313-yen' : 'text-slate-600'} text-xl sm:text-2xl font-black tabular-nums tracking-tight">
+                    ${isActive ? fare.toLocaleString() : ''}
+                  </span>
+                  ${isActive ? `<span class="text-[11px] font-bold text-yellow-200 ml-0.5">円</span>` : `<span class="text-sm text-slate-700 font-bold">---</span>`}
+                </div>
+              </div>
+            </div>
+          `);
+        }
+
+        const ruleLabel = state.fareConfig.mode === "linear"
+          ? `初乗り${state.fareConfig.linear.baseFare}円(${state.fareConfig.linear.baseKm}km迄)+${state.fareConfig.linear.unitKm}km毎${state.fareConfig.linear.unitYen}円`
+          : `営業キロ帯テーブル制`;
+
+        return `
+          <div class="lcd-313-wrap view-enter">
+            <!-- 313-Series Top Header -->
+            <div class="jr-top-stripe w-full"></div>
+            <div class="lcd-313-header px-3 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <span class="px-2 py-0.5 rounded bg-amber-400 text-neutral-950 text-xs font-black tracking-wide shrink-0">
+                  運賃表
+                </span>
+                <span class="px-2 py-0.5 rounded bg-slate-900 border border-slate-600 text-white text-xs font-bold shrink-0">
+                  ${escapeHtml(state.route.trainType)} / ワンマン
+                </span>
+                <span class="text-sm sm:text-base font-bold text-amber-200 truncate">
+                  ${escapeHtml(destLabel)}
+                </span>
+              </div>
+
+              <div class="flex items-center gap-2 shrink-0">
+                <span class="px-2.5 py-0.5 rounded border text-xs font-black ${state.stopRequested ? 'lcd-313-lamp-on text-white animate-pulse-dot' : 'bg-slate-900/70 border-slate-700 text-slate-500'}">
+                  つぎとまります
+                </span>
+                <div class="px-2.5 py-0.5 rounded bg-slate-900 border border-slate-600 text-xs font-black text-white tabular-nums">
+                  ${state.route.currentCar || 1}号車
+                </div>
+              </div>
+            </div>
+
+            <!-- Next Station Hero Band -->
+            <div class="bg-[#0b1630] border-b border-blue-900/70 px-3 sm:px-5 py-2 flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-baseline gap-3 min-w-0">
+                <span class="px-2 py-0.5 rounded text-xs font-black shrink-0 ${phase === 'arrived' ? 'bg-emerald-400 text-neutral-950' : phase === 'approaching' ? 'bg-amber-400 text-neutral-950' : 'bg-sky-400 text-neutral-950'}">
+                  ${PHASE_META[phase].ja}
+                </span>
+                <span class="text-2xl sm:text-3xl font-black text-white tracking-wide leading-none truncate">
+                  ${escapeHtml(st.name)}
+                </span>
+                <span class="text-xs sm:text-sm font-semibold text-sky-200/90 hidden sm:inline truncate">
+                  ${escapeHtml(st.hira)} / ${escapeHtml(st.en)}
+                </span>
+              </div>
+
+              <div class="flex items-center gap-2">
+                <span class="px-2.5 py-1 rounded text-xs sm:text-sm font-black ${frontOnly ? 'bg-rose-600 text-white' : 'bg-emerald-600 text-white'}">
+                  ${frontOnly ? '前のドアからお降りください' : '全てのドアが開きます'}
+                </span>
+                <span class="text-xs font-bold text-amber-300">（${doorJa}）</span>
+              </div>
+            </div>
+
+            <!-- 4x3 / Adaptive Fare Grid -->
+            <div class="flex-1 p-3 sm:p-4 bg-[#070d18]">
+              <div class="grid ${gridColsClass} gap-2">
+                ${cells.join("")}
+              </div>
+            </div>
+
+            <!-- Bottom Guidance Strip -->
+            <div class="bg-[#0b152a] border-t border-blue-900/80 px-3 sm:px-5 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px] sm:text-xs font-bold">
+              <div class="flex flex-wrap items-center gap-3 text-slate-100">
+                <span class="text-amber-300">● 大人片道運賃（小児は半額）</span>
+                <span>${frontOnly ? '整理券と運賃は一番前の運賃箱へ' : 'きっぷ・運賃は駅の改札口へ'}</span>
+                <span class="text-sky-300">両替は走行中にお早めに</span>
+              </div>
+              <span class="text-slate-400 tabular-nums">${escapeHtml(ruleLabel)}</span>
+            </div>
+          </div>
+        `;
+      }
+
+      // ============================
+      // Control & Editor Rendering
+      // ============================
+      function renderControlSync() {
+        const btnN = document.getElementById("btnModeNormal");
+        const btnO = document.getElementById("btnModeOneMan");
+        if (state.mode === "normal") {
+          btnN.className = "px-3 py-1.5 rounded-lg text-xs font-bold bg-orange-600 text-white shadow transition-all";
+          btnO.className = "px-3 py-1.5 rounded-lg text-xs font-bold text-slate-300 hover:text-white transition-all";
+        } else {
+          btnO.className = "px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-400 text-slate-950 shadow transition-all";
+          btnN.className = "px-3 py-1.5 rounded-lg text-xs font-bold text-slate-300 hover:text-white transition-all";
+        }
+
+        const btnQA = document.getElementById("btnQuickAudio");
+        document.getElementById("iconAudioOn").classList.toggle("hidden", !state.audioEnabled);
+        document.getElementById("iconAudioOff").classList.toggle("hidden", state.audioEnabled);
+        document.getElementById("quickAudioLabel").textContent = state.audioEnabled ? "音声ON" : "ミュート";
+        btnQA.className = state.audioEnabled
+          ? "px-3 py-1.5 rounded-xl text-xs font-bold border border-emerald-500/50 bg-emerald-600/20 text-emerald-300 flex items-center gap-1.5 transition"
+          : "px-3 py-1.5 rounded-xl text-xs font-bold border border-slate-700 bg-slate-800 text-slate-400 flex items-center gap-1.5 transition";
+
+        document.getElementById("phaseBadgeControl").textContent = `現在: ${PHASE_META[PHASES[state.phaseIndex]].badge}`;
+
+        const btnAuto = document.getElementById("btnAutoRun");
+        btnAuto.textContent = state.autoRun ? "⏸ 自動運行中" : "▶ 自動運行";
+        btnAuto.className = state.autoRun
+          ? "px-3.5 py-2.5 rounded-xl bg-amber-500/25 hover:bg-amber-500/35 text-amber-200 border border-amber-400/60 text-xs sm:text-sm font-bold transition"
+          : "px-3.5 py-2.5 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/40 text-xs sm:text-sm font-bold transition";
+
+        const jumpBar = document.getElementById("stationJumpBar");
+        jumpBar.innerHTML = state.route.stations.map((s, idx) => {
+          const active = idx === state.stationIndex;
+          return `<button type="button" data-jump-idx="${idx}" class="px-2.5 py-1.5 rounded-lg text-xs font-bold border transition ${active ? 'bg-orange-600 text-white border-transparent shadow' : 'bg-slate-800 text-slate-300 border-slate-700 hover:bg-slate-700'}">
+            ${escapeHtml(s.code)} ${escapeHtml(s.name)} <span class="text-[10px] opacity-80">(${Number(s.km || 0).toFixed(1)}km)</span>
+          </button>`;
+        }).join("");
+        jumpBar.querySelectorAll("button[data-jump-idx]").forEach(btn => {
+          btn.addEventListener("click", () => {
+            state.stationIndex = Number(btn.dataset.jumpIdx);
+            state.phaseIndex = 0;
+            state.stopRequested = false;
+            triggerFareFlash();
+            renderLCD();
+            renderFarePreview();
+            announceCurrentState(true);
+          });
+        });
+
+        renderFarePreview();
+      }
+
+      function renderFareSettings() {
+        const isTier = state.fareConfig.mode !== "linear";
+        document.getElementById("chkShowKmInFare").checked = state.fareConfig.showKm !== false;
+        document.getElementById("btnFareModeTier").className = isTier
+          ? "px-4 py-2 rounded-xl text-xs font-bold border bg-orange-600 border-orange-500 text-white"
+          : "px-4 py-2 rounded-xl text-xs font-bold border bg-slate-800 border-slate-700 text-slate-300";
+        document.getElementById("btnFareModeLinear").className = !isTier
+          ? "px-4 py-2 rounded-xl text-xs font-bold border bg-orange-600 border-orange-500 text-white"
+          : "px-4 py-2 rounded-xl text-xs font-bold border bg-slate-800 border-slate-700 text-slate-300";
+        document.getElementById("panelFareTier").classList.toggle("hidden", !isTier);
+        document.getElementById("panelFareLinear").classList.toggle("hidden", isTier);
+
+        const tbody = document.getElementById("fareTierBody");
+        tbody.innerHTML = (state.fareConfig.tiers || []).map((t, idx) => `
+          <tr data-tier-row="${idx}">
+            <td class="py-1.5 px-2">
+              <div class="flex items-center gap-1.5">
+                <input data-tier-field="maxKm" type="number" min="0" step="0.1" value="${Number(t.maxKm)}" class="w-24 bg-slate-800 border border-slate-700 rounded px-2 py-1 text-white tabular-nums" />
+                <span class="text-slate-400">km まで</span>
+              </div>
+            </td>
+            <td class="py-1.5 px-2">
+              <div class="flex items-center gap-1.5">
+                <input data-tier-field="yen" type="number" min="0" step="10" value="${Number(t.yen)}" class="w-28 bg-slate-800 border border-slate-700 rounded px-2 py-1 text-white tabular-nums" />
+                <span class="text-slate-400">円</span>
+              </div>
+            </td>
+            <td class="py-1.5 px-2 text-center">
+              <button type="button" data-del-tier="${idx}" class="px-2 py-1 rounded bg-rose-900/50 hover:bg-rose-800 text-rose-200 border border-rose-700/50 font-bold">✕</button>
+            </td>
+          </tr>
+        `).join("");
+
+        tbody.querySelectorAll("button[data-del-tier]").forEach(btn => {
+          btn.addEventListener("click", () => {
+            if (state.fareConfig.tiers.length <= 1) { showToast("距離帯は最低1件必要です", "warn"); return; }
+            state.fareConfig.tiers.splice(Number(btn.dataset.delTier), 1);
+            renderFareSettings();
+          });
+        });
+
+        const l = state.fareConfig.linear || DEFAULT_FARE_CONFIG.linear;
+        document.getElementById("inpBaseFare").value = l.baseFare;
+        document.getElementById("inpBaseKm").value = l.baseKm;
+        document.getElementById("inpUnitKm").value = l.unitKm;
+        document.getElementById("inpUnitYen").value = l.unitYen;
+        document.getElementById("selRoundMode").value = l.roundMode || "ceil10";
+
+        renderFarePreview();
+      }
+
+      function renderFarePreview() {
+        const box = document.getElementById("farePreviewList");
+        if (!box) return;
+        const target = state.route.stations[state.stationIndex];
+        const items = [];
+        for (let i = 0; i < state.stationIndex; i++) {
+          const from = state.route.stations[i];
+          const km = calcDistanceKm(i, state.stationIndex);
+          const yen = calcFareFromKm(km);
+          items.push(`<span class="px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-700 text-slate-200 tabular-nums">${escapeHtml(from.name)}→${escapeHtml(target.name)}: <b>${km.toFixed(1)}km</b> = <b class="text-amber-300">¥${yen.toLocaleString()}</b></span>`);
+        }
+        box.innerHTML = items.length ? items.join("") : `<span class="text-slate-400">始発駅（${escapeHtml(target.name)}）です。次の駅に進むと運賃試算が表示されます。</span>`;
+      }
+
+      function renderEditorForm() {
+        document.getElementById("inpLineName").value = state.route.lineName || "";
+        document.getElementById("inpLineCode").value = state.route.lineCode || "";
+        document.getElementById("inpTrainType").value = state.route.trainType || "";
+        document.getElementById("inpTrainTypeEn").value = state.route.trainTypeEn || "";
+        document.getElementById("inpDestOverride").value = state.route.destOverride || "";
+        document.getElementById("inpCurrentCar").value = state.route.currentCar || 1;
+        document.getElementById("inpInfoJa").value = state.route.infoJa || "";
+        document.getElementById("inpInfoEn").value = state.route.infoEn || "";
+        document.getElementById("inpThemeColor").value = state.route.color || "#7c3f8c";
+
+        const tbody = document.getElementById("stationEditorBody");
+        tbody.innerHTML = state.route.stations.map((s, idx) => `
+          <tr data-row="${idx}">
+            <td class="p-1.5"><input data-field="code" type="text" value="${escapeHtml(s.code)}" class="w-12 bg-slate-800 border border-slate-700 rounded px-1.5 py-1 text-white tabular-nums" /></td>
+            <td class="p-1.5"><input data-field="name" type="text" value="${escapeHtml(s.name)}" class="w-full bg-slate-800 border border-slate-700 rounded px-2 py-1 text-white" /></td>
+            <td class="p-1.5"><input data-field="hira" type="text" value="${escapeHtml(s.hira)}" class="w-full bg-slate-800 border border-slate-700 rounded px-2 py-1 text-white" /></td>
+            <td class="p-1.5"><input data-field="en" type="text" value="${escapeHtml(s.en)}" class="w-full bg-slate-800 border border-slate-700 rounded px-2 py-1 text-white" /></td>
+            <td class="p-1.5"><input data-field="km" type="number" min="0" step="0.1" value="${Number(s.km || 0).toFixed(1)}" class="w-20 bg-slate-800 border border-slate-700 rounded px-2 py-1 text-white tabular-nums" /></td>
+            <td class="p-1.5">
+              <select data-field="door" class="bg-slate-800 border border-slate-700 rounded px-1.5 py-1 text-white">
+                <option value="left" ${s.door === 'left' ? 'selected' : ''}>左</option>
+                <option value="right" ${s.door === 'right' ? 'selected' : ''}>右</option>
+              </select>
+            </td>
+            <td class="p-1.5">
+              <select data-field="exit" class="bg-slate-800 border border-slate-700 rounded px-1.5 py-1 text-white">
+                <option value="front" ${s.exit === 'front' ? 'selected' : ''}>前ドアのみ</option>
+                <option value="all" ${s.exit !== 'front' ? 'selected' : ''}>全ドア</option>
+              </select>
+            </td>
+            <td class="p-1.5"><input data-field="transfer" type="text" value="${escapeHtml(s.transfer)}" class="w-full bg-slate-800 border border-slate-700 rounded px-2 py-1 text-white" /></td>
+            <td class="p-1.5 text-center whitespace-nowrap">
+              <button type="button" data-up="${idx}" class="px-1.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700">↑</button>
+              <button type="button" data-dn="${idx}" class="px-1.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700">↓</button>
+              <button type="button" data-del="${idx}" class="px-1.5 py-1 rounded bg-rose-900/50 hover:bg-rose-800 text-rose-200 border border-rose-700/50">✕</button>
+            </td>
+          </tr>
+        `).join("");
+
+        tbody.querySelectorAll("button[data-up]").forEach(btn => {
+          btn.addEventListener("click", () => {
+            const i = Number(btn.dataset.up);
+            if (i <= 0) return;
+            const arr = state.route.stations;
+            [arr[i - 1], arr[i]] = [arr[i], arr[i - 1]];
+            renderEditorForm();
+            renderLCD();
+          });
+        });
+        tbody.querySelectorAll("button[data-dn]").forEach(btn => {
+          btn.addEventListener("click", () => {
+            const i = Number(btn.dataset.dn);
+            const arr = state.route.stations;
+            if (i >= arr.length - 1) return;
+            [arr[i], arr[i + 1]] = [arr[i + 1], arr[i]];
+            renderEditorForm();
+            renderLCD();
+          });
+        });
+        tbody.querySelectorAll("button[data-del]").forEach(btn => {
+          btn.addEventListener("click", () => {
+            if (state.route.stations.length <= 2) { showToast("駅は最低2駅必要です", "warn"); return; }
+            state.route.stations.splice(Number(btn.dataset.del), 1);
+            if (state.stationIndex >= state.route.stations.length) state.stationIndex = state.route.stations.length - 1;
+            renderEditorForm();
+            renderLCD();
+          });
+        });
+      }
+
+      function saveEditorToState() {
+        state.route.lineName = document.getElementById("inpLineName").value.trim() || "サンプル線";
+        state.route.lineCode = document.getElementById("inpLineCode").value.trim() || "CC";
+        state.route.trainType = document.getElementById("inpTrainType").value.trim() || "普通";
+        state.route.trainTypeEn = document.getElementById("inpTrainTypeEn").value.trim() || "Local";
+        state.route.destOverride = document.getElementById("inpDestOverride").value.trim();
+        state.route.currentCar = Math.max(1, Math.min(12, Number(document.getElementById("inpCurrentCar").value) || 1));
+        state.route.infoJa = document.getElementById("inpInfoJa").value.trim();
+        state.route.infoEn = document.getElementById("inpInfoEn").value.trim();
+
+        const next = [];
+        document.querySelectorAll("#stationEditorBody tr").forEach(tr => {
+          const get = (f) => tr.querySelector(`[data-field="${f}"]`).value;
+          next.push({
+            code: get("code").trim() || "01",
+            name: get("name").trim() || "駅",
+            hira: get("hira").trim() || get("name").trim() || "えき",
+            en: get("en").trim() || "Station",
+            km: Math.max(0, Number(get("km")) || 0),
+            door: get("door") === "right" ? "right" : "left",
+            exit: get("exit") === "front" ? "front" : "all",
+            transfer: get("transfer").trim()
+          });
+        });
+        if (next.length >= 2) {
+          state.route.stations = next;
+          state.stationIndex = Math.min(state.stationIndex, next.length - 1);
+          saveToStorage();
+          renderLCD();
+          showToast("路線・駅データを保存して反映しました", "success");
+        }
+      }
+
+      // ============================
+      // Operations
+      // ============================
+      function triggerFareFlash() {
+        state.fareFlash = true;
+        setTimeout(() => { state.fareFlash = false; }, 950);
+      }
+
+      function nextPhase(speak = true) {
+        if (state.phaseIndex < PHASES.length - 1) {
+          state.phaseIndex += 1;
+        } else {
+          if (state.stationIndex < state.route.stations.length - 1) {
+            state.stationIndex += 1;
+          } else {
+            state.stationIndex = 0;
+            showToast("終点に到達したため始発駅へ戻りました", "info");
+          }
+          state.phaseIndex = 0;
+          state.stopRequested = false;
+          triggerFareFlash();
+        }
+        renderLCD();
+        if (speak) announceCurrentState(true);
+      }
+
+      function prevPhase() {
+        if (state.phaseIndex > 0) state.phaseIndex -= 1;
+        else if (state.stationIndex > 0) {
+          state.stationIndex -= 1;
+          state.phaseIndex = PHASES.length - 1;
+        }
+        renderLCD();
+        announceCurrentState(true);
+      }
+
+      function nextStation() {
+        state.stationIndex = (state.stationIndex < state.route.stations.length - 1) ? state.stationIndex + 1 : 0;
+        state.phaseIndex = 0;
+        state.stopRequested = false;
+        triggerFareFlash();
+        renderLCD();
+        announceCurrentState(true);
+      }
+
+      function reverseRoute() {
+        state.route.stations.reverse();
+        state.route.destOverride = "";
+        state.stationIndex = state.route.stations.length > 1 ? 1 : 0;
+        state.phaseIndex = 0;
+        state.stopRequested = false;
+        triggerFareFlash();
+        renderEditorForm();
+        renderLCD();
+        showToast("進行方向を折り返しました", "success");
+        announceCurrentState(true);
+      }
+
+      function toggleAutoRun() {
+        state.autoRun = !state.autoRun;
+        if (autoRunTimer) { clearInterval(autoRunTimer); autoRunTimer = null; }
+        if (state.autoRun) {
+          autoRunTimer = setInterval(() => nextPhase(true), state.autoIntervalSec * 1000);
+          showToast(`自動運行を開始しました（${state.autoIntervalSec}秒間隔）`, "success");
+        } else {
+          showToast("自動運行を停止しました", "info");
+        }
+        renderControlSync();
+      }
+
+      function switchTab(tabName) {
+        state.activeTab = tabName;
+        ["control", "fare", "editor", "voice"].forEach(n => {
+          document.getElementById(`tab-${n}`).classList.toggle("hidden", n !== tabName);
+        });
+        document.querySelectorAll(".panel-tab").forEach(btn => {
+          const active = btn.dataset.tab === tabName;
+          btn.className = active
+            ? "panel-tab px-4 py-3 text-xs sm:text-sm font-bold whitespace-nowrap border-b-2 border-orange-500 text-white bg-slate-900/70 transition"
+            : "panel-tab px-4 py-3 text-xs sm:text-sm font-bold whitespace-nowrap border-b-2 border-transparent text-slate-400 hover:text-slate-200 transition";
+        });
+      }
+
+      function bindEvents() {
+        document.querySelectorAll(".panel-tab").forEach(btn => {
+          btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+        });
+
+        document.getElementById("btnModeNormal").addEventListener("click", () => {
+          state.mode = "normal";
+          renderLCD();
+        });
+        document.getElementById("btnModeOneMan").addEventListener("click", () => {
+          state.mode = "oneman";
+          triggerFareFlash();
+          renderLCD();
+        });
+        document.getElementById("btnQuickAudio").addEventListener("click", () => {
+          state.audioEnabled = !state.audioEnabled;
+          if (!state.audioEnabled) stopSpeech();
+          renderControlSync();
+          setSpeakIndicator(false);
+        });
+
+        document.getElementById("btnPrevPhase").addEventListener("click", prevPhase);
+        document.getElementById("btnNextPhase").addEventListener("click", () => nextPhase(true));
+        document.getElementById("btnNextStation").addEventListener("click", nextStation);
+        document.getElementById("btnAutoRun").addEventListener("click", toggleAutoRun);
+        document.getElementById("btnReverse").addEventListener("click", reverseRoute);
+        document.getElementById("btnReplay").addEventListener("click", () => announceCurrentState(true));
+        document.getElementById("btnStopSpeakTop").addEventListener("click", stopSpeech);
+        document.getElementById("btnStopSpeak").addEventListener("click", stopSpeech);
+
+        document.getElementById("btnMannerBroadcast").addEventListener("click", () => {
+          const ja = state.mode === "oneman"
+            ? "お客様にお願いいたします。両替は停車中ではなく、走行中にお早めにお願いいたします。"
+            : "お客様にお願いいたします。優先席付近では、混雑時には携帯電話の電源をお切りください。";
+          speakAnnouncement(ja, "Please turn off mobile phones near priority seats when crowded.", state.chimePreset);
+        });
+
+        document.getElementById("btnStopRequest").addEventListener("click", () => {
+          state.mode = "oneman";
+          state.stopRequested = true;
+          renderLCD();
+          speakAnnouncement("次、止まります。運賃表で運賃をお確かめください。", "", "buzzer");
+        });
+
+        document.getElementById("btnToggleDoorSide").addEventListener("click", () => {
+          const st = state.route.stations[state.stationIndex];
+          st.door = st.door === "right" ? "left" : "right";
+          renderLCD();
+          renderEditorForm();
+          showToast(`${st.name} のドア開側を ${st.door === "right" ? "右側" : "左側"} に変更しました`, "info");
+        });
+
+        document.getElementById("selLang").addEventListener("change", (e) => { state.langPref = e.target.value; renderLCD(); });
+        document.getElementById("selSubView").addEventListener("change", (e) => { state.subViewPref = e.target.value; renderLCD(); });
+        document.getElementById("selAutoInterval").addEventListener("change", (e) => {
+          state.autoIntervalSec = Number(e.target.value) || 8;
+          if (state.autoRun) {
+            clearInterval(autoRunTimer);
+            autoRunTimer = setInterval(() => nextPhase(true), state.autoIntervalSec * 1000);
+          }
+        });
+
+        document.querySelectorAll(".color-chip").forEach(chip => {
+          chip.addEventListener("click", () => {
+            state.route.color = chip.dataset.color;
+            applyThemeColor(chip.dataset.color);
+            document.getElementById("inpThemeColor").value = chip.dataset.color;
+            saveToStorage();
+            renderLCD();
+          });
+        });
+        document.getElementById("inpThemeColor").addEventListener("input", (e) => {
+          state.route.color = e.target.value;
+          applyThemeColor(e.target.value);
+          renderLCD();
+        });
+
+        // Fare tab events
+        document.getElementById("chkShowKmInFare").addEventListener("change", (e) => {
+          state.fareConfig.showKm = e.target.checked;
+          saveToStorage();
+          renderLCD();
+        });
+        document.getElementById("btnFareModeTier").addEventListener("click", () => {
+          state.fareConfig.mode = "tier";
+          saveToStorage();
+          renderFareSettings();
+          renderLCD();
+        });
+        document.getElementById("btnFareModeLinear").addEventListener("click", () => {
+          state.fareConfig.mode = "linear";
+          saveToStorage();
+          renderFareSettings();
+          renderLCD();
+        });
+        document.getElementById("btnAddTier").addEventListener("click", () => {
+          const tiers = state.fareConfig.tiers || [];
+          const last = tiers[tiers.length - 1] || { maxKm: 5, yen: 190 };
+          tiers.push({ maxKm: Number(last.maxKm) + 5, yen: Number(last.yen) + 90 });
+          state.fareConfig.tiers = tiers;
+          renderFareSettings();
+        });
+        document.getElementById("btnApplyTiers").addEventListener("click", () => {
+          const nextTiers = [];
+          document.querySelectorAll("#fareTierBody tr").forEach(tr => {
+            const maxKm = Math.max(0, Number(tr.querySelector('[data-tier-field="maxKm"]').value) || 0);
+            const yen = Math.max(0, Number(tr.querySelector('[data-tier-field="yen"]').value) || 0);
+            nextTiers.push({ maxKm, yen });
+          });
+          nextTiers.sort((a, b) => a.maxKm - b.maxKm);
+          state.fareConfig.tiers = nextTiers;
+          saveToStorage();
+          triggerFareFlash();
+          renderFareSettings();
+          renderLCD();
+          showToast("営業キロ帯テーブルを保存して反映しました", "success");
+        });
+        document.getElementById("btnApplyLinear").addEventListener("click", () => {
+          state.fareConfig.linear = {
+            baseFare: Math.max(0, Number(document.getElementById("inpBaseFare").value) || 0),
+            baseKm: Math.max(0, Number(document.getElementById("inpBaseKm").value) || 0),
+            unitKm: Math.max(0.1, Number(document.getElementById("inpUnitKm").value) || 1),
+            unitYen: Math.max(0, Number(document.getElementById("inpUnitYen").value) || 0),
+            roundMode: document.getElementById("selRoundMode").value
+          };
+          saveToStorage();
+          triggerFareFlash();
+          renderFareSettings();
+          renderLCD();
+          showToast("キロ単価ルールを保存して反映しました", "success");
+        });
+
+        // Editor tab events
+        document.getElementById("btnPresetMinobu").addEventListener("click", () => {
+          state.route = clone(PRESET_MINOBU);
+          state.mode = "normal";
+          state.stationIndex = 1;
+          state.phaseIndex = 0;
+          applyThemeColor(state.route.color);
+          saveToStorage();
+          renderEditorForm();
+          renderLCD();
+          showToast("身延線風サンプルを読み込みました", "success");
+        });
+        document.getElementById("btnPresetLocal").addEventListener("click", () => {
+          state.route = clone(PRESET_LOCAL);
+          state.mode = "oneman";
+          state.stationIndex = 2;
+          state.phaseIndex = 0;
+          applyThemeColor(state.route.color);
+          saveToStorage();
+          renderEditorForm();
+          renderLCD();
+          showToast("ローカル線サンプル（ワンマン向け）を読み込みました", "success");
+        });
+        document.getElementById("btnAddStation").addEventListener("click", () => {
+          const arr = state.route.stations;
+          const prev = arr[arr.length - 1];
+          const n = arr.length;
+          arr.push({
+            code: String(n).padStart(2, "0"),
+            name: `新駅${n}`,
+            hira: `しんえき${n}`,
+            en: `New Stn ${n}`,
+            km: Number(((Number(prev?.km) || 0) + 2.5).toFixed(1)),
+            door: n % 2 === 0 ? "left" : "right",
+            exit: "front",
+            transfer: ""
+          });
+          renderEditorForm();
+          renderLCD();
+          showToast("末尾に駅を追加しました", "info");
+        });
+        document.getElementById("btnSaveRoute").addEventListener("click", saveEditorToState);
+
+        // Voice tab events
+        document.getElementById("chkBilingualVoice").addEventListener("change", (e) => { state.bilingualVoice = e.target.checked; });
+        document.getElementById("selVoiceJa").addEventListener("change", (e) => { state.voiceJaName = e.target.value; });
+        document.getElementById("selVoiceEn").addEventListener("change", (e) => { state.voiceEnName = e.target.value; });
+        document.getElementById("rngRate").addEventListener("input", (e) => { state.rate = Number(e.target.value); document.getElementById("valRate").textContent = state.rate.toFixed(2); });
+        document.getElementById("rngPitch").addEventListener("input", (e) => { state.pitch = Number(e.target.value); document.getElementById("valPitch").textContent = state.pitch.toFixed(2); });
+        document.getElementById("rngVol").addEventListener("input", (e) => { state.volume = Number(e.target.value); document.getElementById("valVol").textContent = `${Math.round(state.volume * 100)}%`; });
+        document.getElementById("selChime").addEventListener("change", (e) => { state.chimePreset = e.target.value; saveToStorage(); });
+        document.getElementById("btnTestChime").addEventListener("click", () => {
+          const prev = state.audioEnabled;
+          state.audioEnabled = true;
+          playChime(state.chimePreset).then(() => { state.audioEnabled = prev; });
+        });
+        document.getElementById("btnSpeakCustom").addEventListener("click", () => {
+          const txt = document.getElementById("txtCustomAnnounce").value.trim();
+          if (!txt) { showToast("放送する文章を入力してください", "warn"); return; }
+          speakAnnouncement(txt, "", state.chimePreset);
+        });
+
+        document.addEventListener("keydown", (e) => {
+          if (["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName)) return;
+          if (e.key === "ArrowRight") nextPhase(true);
+          if (e.key === "ArrowLeft") prevPhase();
+          if (e.key === " ") { e.preventDefault(); announceCurrentState(true); }
+        });
+      }
+
+      function init() {
+        loadFromStorage();
+        applyThemeColor(state.route.color || "#7c3f8c");
+        switchTab("control");
+        renderFareSettings();
+        renderEditorForm();
+        renderLCD();
+        bindEvents();
+
+        if (cycleTimer) clearInterval(cycleTimer);
+        cycleTimer = setInterval(() => {
+          if (state.langPref === "auto") state.cycleLangIndex = (state.cycleLangIndex + 1) % 3;
+          state.infoLangToggle += 1;
+          if (state.mode === "normal" && state.subViewPref === "auto" && state.phaseIndex !== 1) {
+            state.cycleSubViewIndex = (state.cycleSubViewIndex + 1) % 2;
+          }
+          renderLCD();
+        }, 4800);
+      }
+
+      init();
+    })();
+  </script>
+</body>
+</html>
