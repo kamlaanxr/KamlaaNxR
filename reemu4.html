@@ -1123,6 +1123,22 @@
           待機中：未選択の場合は標準レプリカ（3:4 高精細）を使用します。
         </div>
 
+        <!-- 外側の透明・余白切り捨て設定（プレビュー・全書き出し共通） -->
+        <div class="sub-box" style="margin-top: 10px;">
+          <label class="check-row" style="margin-bottom: 8px;">
+            <input id="trim-outer-margin" type="checkbox" checked />
+            <span>外側の透明・余白部分を切り捨てる（トリミング）</span>
+          </label>
+          <div id="trim-pad-row" class="slider-row">
+            <span>切り捨て余白</span>
+            <input id="trim-margin-pad" type="range" min="-20" max="30" step="1" value="0" />
+            <div class="num-unit-wrap">
+              <input id="trim-margin-pad-num" type="number" min="-20" max="30" step="1" value="0" class="num-input" />
+              <span class="num-unit">px</span>
+            </div>
+          </div>
+        </div>
+
         <!-- テンプレート読込後のコントロール -->
         <div id="template-loaded-controls" class="hidden" style="margin-top: 12px;">
           <div class="row" style="justify-content: space-between; margin-bottom: 10px; flex-wrap: wrap;">
@@ -1602,9 +1618,9 @@
             </div>
             <div class="slider-row">
               <span>出力幅</span>
-              <input id="gif-width-slider" type="range" min="240" max="800" step="20" value="480" />
+              <input id="gif-width-slider" type="range" min="320" max="900" step="20" value="480" />
               <div class="num-unit-wrap">
-                <input id="gif-width-num" type="number" min="240" max="800" step="10" value="480" class="num-input" />
+                <input id="gif-width-num" type="number" min="320" max="900" step="10" value="480" class="num-input" />
                 <span class="num-unit">px</span>
               </div>
             </div>
@@ -1613,7 +1629,18 @@
               <button type="button" class="quick-zoom-btn gif-width-preset" data-gif-width="480">480px</button>
               <button type="button" class="quick-zoom-btn gif-width-preset" data-gif-width="600">600px</button>
               <button type="button" class="quick-zoom-btn gif-width-preset" data-gif-width="720">720px</button>
-              <button type="button" class="quick-zoom-btn gif-width-preset" data-gif-width="800">800px</button>
+              <button type="button" class="quick-zoom-btn gif-width-preset" data-gif-width="900">900px</button>
+            </div>
+            <div class="field" style="margin-bottom:8px;">
+              <label>GIF外側の背景色（透過ノイズ防止）</label>
+              <div class="row" style="flex-wrap: wrap;">
+                <div class="segmented segmented-3" style="flex: 1 1 180px;">
+                  <button type="button" data-gif-bg="#ffffff" class="gif-bg-btn active">白</button>
+                  <button type="button" data-gif-bg="#f1f5f9" class="gif-bg-btn">薄グレー</button>
+                  <button type="button" data-gif-bg="#000000" class="gif-bg-btn">黒</button>
+                </div>
+                <input id="gif-bg-custom" type="color" value="#ffffff" title="カスタム背景色" />
+              </div>
             </div>
             <div class="field" style="margin-bottom:8px;">
               <label>ループ設定</label>
@@ -1622,19 +1649,25 @@
                 <button type="button" data-gif-loop="1" class="gif-loop-btn">1回再生</button>
               </div>
             </div>
-            <label class="check-row">
-              <input id="gif-seq-check" type="checkbox" />
-              <span>選択タイル順次チェックアニメ（静止画でも動くGIFを作成）</span>
-            </label>
+            <div style="display:flex; flex-direction:column; gap:6px;">
+              <label class="check-row">
+                <input id="gif-dither-check" type="checkbox" />
+                <span>ディザリング（階調なめらか補正・OFFで単色ノイズ完全ゼロ）</span>
+              </label>
+              <label class="check-row">
+                <input id="gif-seq-check" type="checkbox" />
+                <span>選択タイル順次チェックアニメ（静止画でも動くGIFを作成）</span>
+              </label>
+            </div>
           </div>
 
-          <button id="btn-export-gif" type="button" class="btn btn-primary" style="width:100%; background:#0f9d58; box-shadow:0 3px 10px rgba(15,157,88,0.25);">
+          <button id="btn-export-gif" type="button" class="btn btn-primary" style="width:100%;">
             アニメーションGIFを作成・ダウンロード
           </button>
 
           <div id="gif-progress-wrap" class="progress-wrap hidden">
             <div class="progress-meta">
-              <span id="gif-progress-text">準備中...</span>
+              <span id="gif-progress-text">GIF生成中...</span>
               <button id="btn-cancel-gif" type="button" class="btn btn-danger-soft btn-sm" style="padding:3px 8px; font-size:11px;">キャンセル</button>
             </div>
             <div class="progress-track">
@@ -1888,6 +1921,9 @@
      */
     const state = {
       templateImage: null,
+      templateBounds: null, // テンプレート画像の自動検出カード矩形 { x, y, w, h }
+      trimOuterMargin: true, // 外側の透明・余白部分を切り捨てる（初期ON）
+      trimMarginPad: 0,      // 切り捨て余白調整 (-20 〜 +30 px)
       templateHeaderMode: 'overwrite', // 'overwrite' | 'fill-blanks'
       regions: {
         header: { top: 0.041, bottom: 0.212, left: 0.084, right: 0.916 },
@@ -1934,6 +1970,8 @@
         fps: 10,
         width: 480,
         loop: 0,
+        bgColor: '#ffffff',
+        dither: false,
         seqCheck: false
       }
     };
@@ -1947,25 +1985,40 @@
     let toastTimer = null;
 
     /**
-     * ユーティリティ関数群
+     * HEXカラーを [r, g, b] 配列へ変換
      */
-    function showToast(msg) {
+    function hexToRgbArray(hex) {
+      const clean = String(hex || '#ffffff').replace('#', '').trim();
+      const full = clean.length === 3
+        ? clean.split('').map(c => c + c).join('')
+        : clean.padEnd(6, '0').slice(0, 6);
+      const num = parseInt(full, 16);
+      if (Number.isNaN(num)) return [255, 255, 255];
+      return [(num >> 16) & 255, (num >> 8) & 255, num & 255];
+    }
+
+    /**
+     * 共通ユーティリティ関数群
+     */
+    function getCurrentLang() {
+      return LANGUAGES.find(l => l.code === state.langCode) || LANGUAGES[0];
+    }
+
+    function showToast(message) {
       if (!el.toast) return;
-      el.toast.textContent = msg;
+      el.toast.textContent = message;
       el.toast.classList.add('show');
       clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => el.toast.classList.remove('show'), 2600);
+      toastTimer = setTimeout(() => {
+        el.toast.classList.remove('show');
+      }, 2400);
     }
 
     function setStatus(targetEl, type, message) {
       if (!targetEl) return;
-      targetEl.classList.remove('hidden', 'loading', 'success', 'error');
-      if (type) targetEl.classList.add(type);
+      targetEl.className = 'status-box' + (type ? ` ${type}` : '');
       targetEl.textContent = message;
-    }
-
-    function getCurrentLang() {
-      return LANGUAGES.find(l => l.code === state.langCode) || LANGUAGES[0];
+      targetEl.classList.remove('hidden');
     }
 
     function formatTimestamp() {
@@ -1974,78 +2027,65 @@
       return `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
     }
 
-    /**
-     * 画像URL / Data URLからHTMLImageElementを確実に読み込む
-     */
+    function showFallbackImageArea(url) {
+      lastFallbackUrl = url;
+      if (el.saveFallbackImg) el.saveFallbackImg.src = url;
+      if (el.saveFallbackBox) el.saveFallbackBox.classList.remove('hidden');
+    }
+
     function loadImageFromUrl(url) {
       return new Promise((resolve, reject) => {
         const img = new Image();
-        if (/^https?:\/\//i.test(url)) {
-          img.crossOrigin = 'anonymous';
-        }
-        img.onload = () => {
-          if (img.naturalWidth > 0 && img.naturalHeight > 0) {
-            resolve(img);
-          } else {
-            reject(new Error('画像サイズが0のため読み込めませんでした'));
-          }
-        };
+        img.crossOrigin = 'anonymous';
+        img.onload = () => resolve(img);
         img.onerror = () => {
-          reject(new Error('画像の読み込みに失敗しました（URLが無効、またはCORS制限されています）'));
+          // crossOriginなしで再試行（表示用フォールバック）
+          const img2 = new Image();
+          img2.onload = () => resolve(img2);
+          img2.onerror = () => reject(new Error('画像の読み込みに失敗しました。URLまたは画像データを確認してください。'));
+          img2.src = url;
         };
         img.src = url;
       });
     }
 
     /**
-     * ファイルから画像を読み込む（3段フォールバック：FileReader → ObjectURL → createImageBitmap）
+     * 3段フォールバック画像ローダー（FileReader -> URL.createObjectURL -> createImageBitmap）
      */
     async function loadImageFromFile(file) {
       if (!file) throw new Error('ファイルが選択されていません');
 
-      // 1) FileReader.readAsDataURL
+      // 1) FileReader
       try {
         const dataUrl = await new Promise((resolve, reject) => {
           const reader = new FileReader();
           reader.onload = () => resolve(reader.result);
-          reader.onerror = () => reject(new Error('FileReader読み込みエラー'));
+          reader.onerror = () => reject(new Error('FileReader error'));
           reader.readAsDataURL(file);
         });
         return await loadImageFromUrl(dataUrl);
-      } catch (err1) {
-        console.warn('FileReader fallback:', err1);
-      }
+      } catch (_) {}
 
       // 2) URL.createObjectURL
       try {
         const objUrl = URL.createObjectURL(file);
-        const img = await loadImageFromUrl(objUrl);
-        return img;
-      } catch (err2) {
-        console.warn('ObjectURL fallback:', err2);
-      }
+        return await loadImageFromUrl(objUrl);
+      } catch (_) {}
 
-      // 3) createImageBitmap → Canvas DataURL
+      // 3) createImageBitmap
       if (typeof createImageBitmap === 'function') {
-        try {
-          const bitmap = await createImageBitmap(file);
-          const tmp = document.createElement('canvas');
-          tmp.width = bitmap.width;
-          tmp.height = bitmap.height;
-          tmp.getContext('2d').drawImage(bitmap, 0, 0);
-          bitmap.close();
-          return await loadImageFromUrl(tmp.toDataURL('image/png'));
-        } catch (err3) {
-          console.warn('createImageBitmap fallback:', err3);
-        }
+        const bitmap = await createImageBitmap(file);
+        const c = document.createElement('canvas');
+        c.width = bitmap.width;
+        c.height = bitmap.height;
+        c.getContext('2d').drawImage(bitmap, 0, 0);
+        bitmap.close();
+        return await loadImageFromUrl(c.toDataURL('image/png'));
       }
 
-      throw new Error('画像ファイルとして認識できませんでした');
+      throw new Error('対応していないファイル形式です');
     }
 
-    /**
-     * ファイル入力の安全なイベントバインド（選択後に value をリセットして同一ファイル再選択可能にする）
-     */
     function bindSafeFileInput(inputEl, handler, multiple = false) {
       if (!inputEl) return;
       inputEl.addEventListener('change', async (e) => {
@@ -2064,7 +2104,7 @@
     }
 
     /**
-     * テンプレート画像の上部ヘッダー青色を自動サンプリング
+     * テンプレート画像のヘッダー青色を自動サンプリング
      */
     function sampleHeaderColor(img) {
       try {
@@ -2073,26 +2113,129 @@
         c.height = 100;
         const g = c.getContext('2d', { willReadFrequently: true });
         g.drawImage(img, 0, 0, 100, 100);
-        const data = g.getImageData(15, 10, 1, 1).data;
-        const toHex = (n) => n.toString(16).padStart(2, '0');
-        return `#${toHex(data[0])}${toHex(data[1])}${toHex(data[2])}`;
-      } catch (err) {
-        console.warn('Color sample fallback:', err);
-        return '#1673e6';
-      }
+        const data = g.getImageData(20, 8, 1, 1).data;
+        if (data[3] > 200) {
+          const toHex = (v) => v.toString(16).padStart(2, '0');
+          return `#${toHex(data[0])}${toHex(data[1])}${toHex(data[2])}`;
+        }
+      } catch (_) {}
+      return '#1673e6';
     }
 
     /**
-     * 保存用画像エリアを表示
+     * テンプレート画像からカード本体のバウンディングボックス { x, y, w, h } を自動検出
+     * - 透過余白・薄い外周ドロップシャドウ（alpha < 230）を自動除外
      */
-    function showFallbackImageArea(url) {
-      lastFallbackUrl = url;
-      if (el.saveFallbackImg) el.saveFallbackImg.src = url;
-      if (el.saveFallbackBox) el.saveFallbackBox.classList.remove('hidden');
+    function detectTemplateBounds(img) {
+      const iw = img.naturalWidth || 900;
+      const ih = img.naturalHeight || 1200;
+      try {
+        const maxScan = 600;
+        const scale = Math.min(1, maxScan / Math.max(iw, ih));
+        const sw = Math.max(1, Math.round(iw * scale));
+        const sh = Math.max(1, Math.round(ih * scale));
+
+        const c = document.createElement('canvas');
+        c.width = sw;
+        c.height = sh;
+        const g = c.getContext('2d', { willReadFrequently: true });
+        g.drawImage(img, 0, 0, sw, sh);
+        const data = g.getImageData(0, 0, sw, sh).data;
+
+        // 四隅のアルファを確認して透過余白の有無を判定
+        const cornerAlphas = [
+          data[3],
+          data[(sw - 1) * 4 + 3],
+          data[((sh - 1) * sw) * 4 + 3],
+          data[((sh - 1) * sw + (sw - 1)) * 4 + 3]
+        ];
+        const hasTransparentCorners = cornerAlphas.some(a => a < 200);
+
+        let minX = sw, minY = sh, maxX = -1, maxY = -1;
+
+        if (hasTransparentCorners) {
+          // 透過背景＋薄いドロップシャドウを除外（alpha >= 230 を本体とみなす）
+          for (let y = 0; y < sh; y++) {
+            for (let x = 0; x < sw; x++) {
+              const a = data[(y * sw + x) * 4 + 3];
+              if (a >= 230) {
+                if (x < minX) minX = x;
+                if (x > maxX) maxX = x;
+                if (y < minY) minY = y;
+                if (y > maxY) maxY = y;
+              }
+            }
+          }
+        } else {
+          // 不透明背景（白余白＋影など）：左上ピクセル色と異なる領域を検出
+          const bgR = data[0], bgG = data[1], bgB = data[2];
+          for (let y = 0; y < sh; y++) {
+            for (let x = 0; x < sw; x++) {
+              const idx = (y * sw + x) * 4;
+              const diff = Math.abs(data[idx] - bgR) + Math.abs(data[idx + 1] - bgG) + Math.abs(data[idx + 2] - bgB);
+              if (diff > 28) {
+                if (x < minX) minX = x;
+                if (x > maxX) maxX = x;
+                if (y < minY) minY = y;
+                if (y > maxY) maxY = y;
+              }
+            }
+          }
+        }
+
+        if (maxX > minX && maxY > minY) {
+          const rx = Math.round(minX / scale);
+          const ry = Math.round(minY / scale);
+          const rw = Math.round((maxX - minX + 1) / scale);
+          const rh = Math.round((maxY - minY + 1) / scale);
+          // 有効な矩形であれば採用
+          if (rw > iw * 0.3 && rh > ih * 0.3) {
+            return { x: rx, y: ry, w: rw, h: rh };
+          }
+        }
+      } catch (err) {
+        console.warn('Template bounds detection fallback:', err);
+      }
+      return { x: 0, y: 0, w: iw, h: ih };
     }
 
     /**
-     * 純JavaScript製 GIF89aエンコーダー（Median Cut 256色量子化＋LZW圧縮＋Netscape 2.0ループ）
+     * 現在の設定に応じたクロップ矩形 { x, y, w, h } を返す（基準座標系）
+     */
+    function getCropRect(baseW, baseH) {
+      if (!state.trimOuterMargin) {
+        return { x: 0, y: 0, w: baseW, h: baseH };
+      }
+
+      let baseRect;
+      if (state.templateImage && state.templateBounds) {
+        baseRect = state.templateBounds;
+      } else {
+        // 標準レプリカのカード本体矩形（境界線ぴったり）
+        const borderPad = Math.max(1.5, baseW * 0.002);
+        baseRect = {
+          x: baseW * 0.071 - borderPad,
+          y: baseH * 0.031 - borderPad,
+          w: baseW * 0.858 + borderPad * 2,
+          h: baseH * 0.937 + borderPad * 2
+        };
+      }
+
+      // ユーザー指定の余白調整（px）を適用（正で拡張、負で内側へトリミング）
+      const pad = state.trimMarginPad * (baseW / 900);
+      const x = Math.max(0, Math.min(baseW - 20, Math.round(baseRect.x - pad)));
+      const y = Math.max(0, Math.min(baseH - 20, Math.round(baseRect.y - pad)));
+      const right = Math.max(x + 20, Math.min(baseW, Math.round(baseRect.x + baseRect.w + pad)));
+      const bottom = Math.max(y + 20, Math.min(baseH, Math.round(baseRect.y + baseRect.h + pad)));
+
+      return { x, y, w: right - x, h: bottom - y };
+    }
+
+    /**
+     * 純JavaScript製 GIF89aエンコーダー
+     * - 予約色（外側背景色・純白・純黒・ヘッダー青）をパレット先頭に厳密登録
+     * - Median Cut 256色量子化＋ディザリングON/OFF切替（フラット領域は誤差拡散なし）
+     * - 厳密なLZW圧縮（4095到達直前でClear Code出力＆ビット幅9bitリセット）
      */
     class SimpleGifEncoder {
       constructor(width, height, loopCount = 0) {
@@ -2121,7 +2264,7 @@
         this.writeString('GIF89a');
         this.writeShort(this.width);
         this.writeShort(this.height);
-        this.writeByte(0x70);
+        this.writeByte(0x70); // Global Color Table Flag=0, Color Res=7
         this.writeByte(0x00);
         this.writeByte(0x00);
 
@@ -2138,16 +2281,31 @@
         this.headerWritten = true;
       }
 
-      quantizeFrame(rgba) {
+      quantizeFrame(rgba, reservedColors = [], dither = false) {
+        // 予約色（背景色・白・黒・ヘッダー青）を重複除去して先頭に登録
+        const uniqueReserved = [];
+        const reservedKeySet = new Set();
+        for (const c of reservedColors) {
+          const r = Math.max(0, Math.min(255, Math.round(c[0])));
+          const g = Math.max(0, Math.min(255, Math.round(c[1])));
+          const b = Math.max(0, Math.min(255, Math.round(c[2])));
+          const key = (r << 16) | (g << 8) | b;
+          if (!reservedKeySet.has(key)) {
+            reservedKeySet.add(key);
+            uniqueReserved.push([r, g, b]);
+          }
+        }
+
         const len = rgba.length;
-        const step = Math.max(4, Math.floor(len / (4 * 8000)) * 4);
+        const step = Math.max(4, Math.floor(len / (4 * 9000)) * 4);
         const samples = [];
         for (let i = 0; i < len; i += step) {
           samples.push([rgba[i], rgba[i + 1], rgba[i + 2]]);
         }
 
+        const maxDynamicColors = Math.max(1, 256 - uniqueReserved.length);
         const boxes = [samples];
-        while (boxes.length < 256) {
+        while (boxes.length < maxDynamicColors) {
           let bestIdx = -1;
           let bestRange = -1;
           let bestChannel = 0;
@@ -2184,8 +2342,20 @@
         }
 
         const palette = new Uint8Array(256 * 3);
-        const palCount = Math.min(256, boxes.length);
-        for (let i = 0; i < palCount; i++) {
+        const exactMap = new Map();
+        let palCount = 0;
+
+        // 1) 予約色を先頭へ厳密登録
+        for (const c of uniqueReserved) {
+          palette[palCount * 3] = c[0];
+          palette[palCount * 3 + 1] = c[1];
+          palette[palCount * 3 + 2] = c[2];
+          exactMap.set((c[0] << 16) | (c[1] << 8) | c[2], palCount);
+          palCount++;
+        }
+
+        // 2) 動的量子化色を追加
+        for (let i = 0; i < boxes.length && palCount < 256; i++) {
           const box = boxes[i];
           let r = 0, g = 0, b = 0;
           for (let j = 0; j < box.length; j++) {
@@ -2194,19 +2364,23 @@
             b += box[j][2];
           }
           const n = box.length || 1;
-          palette[i * 3] = Math.round(r / n);
-          palette[i * 3 + 1] = Math.round(g / n);
-          palette[i * 3 + 2] = Math.round(b / n);
+          const mr = Math.round(r / n);
+          const mg = Math.round(g / n);
+          const mb = Math.round(b / n);
+          const key = (mr << 16) | (mg << 8) | mb;
+          if (!exactMap.has(key)) {
+            palette[palCount * 3] = mr;
+            palette[palCount * 3 + 1] = mg;
+            palette[palCount * 3 + 2] = mb;
+            exactMap.set(key, palCount);
+            palCount++;
+          }
         }
 
         const lut = new Int16Array(32768).fill(-1);
-        const pixelCount = this.width * this.height;
-        const indexed = new Uint8Array(pixelCount);
-
-        for (let p = 0, i = 0; p < pixelCount; p++, i += 4) {
-          const r = rgba[i];
-          const g = rgba[i + 1];
-          const b = rgba[i + 2];
+        const findNearest = (r, g, b) => {
+          const exact = exactMap.get((r << 16) | (g << 8) | b);
+          if (exact !== undefined) return exact;
           const key = ((r >> 3) << 10) | ((g >> 3) << 5) | (b >> 3);
           let idx = lut[key];
           if (idx === -1) {
@@ -2226,7 +2400,67 @@
             idx = best;
             lut[key] = idx;
           }
-          indexed[p] = idx;
+          return idx;
+        };
+
+        const pixelCount = this.width * this.height;
+        const indexed = new Uint8Array(pixelCount);
+
+        if (!dither) {
+          // 純粋な最近傍色マッピング（外側単色領域に1ピクセルもノイズなし）
+          for (let p = 0, i = 0; p < pixelCount; p++, i += 4) {
+            indexed[p] = findNearest(rgba[i], rgba[i + 1], rgba[i + 2]);
+          }
+        } else {
+          // Floyd-Steinberg誤差拡散（予約色と完全一致するフラット領域には誤差拡散しない）
+          const w = this.width;
+          const h = this.height;
+          const buf = new Float32Array(pixelCount * 3);
+          for (let p = 0, i = 0, j = 0; p < pixelCount; p++, i += 4, j += 3) {
+            buf[j] = rgba[i];
+            buf[j + 1] = rgba[i + 1];
+            buf[j + 2] = rgba[i + 2];
+          }
+
+          for (let y = 0; y < h; y++) {
+            for (let x = 0; x < w; x++) {
+              const p = y * w + x;
+              const origKey = (rgba[p * 4] << 16) | (rgba[p * 4 + 1] << 8) | rgba[p * 4 + 2];
+              if (reservedKeySet.has(origKey)) {
+                indexed[p] = exactMap.get(origKey);
+                continue;
+              }
+
+              const j = p * 3;
+              const r = Math.max(0, Math.min(255, Math.round(buf[j])));
+              const g = Math.max(0, Math.min(255, Math.round(buf[j + 1])));
+              const b = Math.max(0, Math.min(255, Math.round(buf[j + 2])));
+              const idx = findNearest(r, g, b);
+              indexed[p] = idx;
+
+              const er = r - palette[idx * 3];
+              const eg = g - palette[idx * 3 + 1];
+              const eb = b - palette[idx * 3 + 2];
+
+              if (er === 0 && eg === 0 && eb === 0) continue;
+
+              const diffuse = (nx, ny, factor) => {
+                if (nx < 0 || nx >= w || ny >= h) return;
+                const np = ny * w + nx;
+                const nKey = (rgba[np * 4] << 16) | (rgba[np * 4 + 1] << 8) | rgba[np * 4 + 2];
+                if (reservedKeySet.has(nKey)) return;
+                const nj = np * 3;
+                buf[nj] += er * factor;
+                buf[nj + 1] += eg * factor;
+                buf[nj + 2] += eb * factor;
+              };
+
+              diffuse(x + 1, y, 7 / 16);
+              diffuse(x - 1, y + 1, 3 / 16);
+              diffuse(x, y + 1, 5 / 16);
+              diffuse(x + 1, y + 1, 1 / 16);
+            }
+          }
         }
 
         return { palette, indexed };
@@ -2236,12 +2470,13 @@
         const minCodeSize = 8;
         this.writeByte(minCodeSize);
 
-        const clearCode = 1 << minCodeSize;
-        const eoiCode = clearCode + 1;
-        let codeSize = minCodeSize + 1;
-        let nextCode = eoiCode + 1;
+        const clearCode = 1 << minCodeSize; // 256
+        const eoiCode = clearCode + 1;      // 257
+        let codeSize = minCodeSize + 1;     // 9
+        let nextCode = eoiCode + 1;         // 258
+        const maxCodeLimit = 4095;
 
-        const outBlock = new Uint8Array(256);
+        const outBlock = new Uint8Array(255);
         let blockPos = 0;
         let bitBuf = 0;
         let bitCount = 0;
@@ -2277,12 +2512,13 @@
             prefix = found;
           } else {
             emitCode(prefix);
-            if (nextCode < 4096) {
+            if (nextCode <= maxCodeLimit) {
               dict.set(key, nextCode++);
               if (nextCode > (1 << codeSize) && codeSize < 12) {
                 codeSize++;
               }
             } else {
+              // 4095到達直前で必ずClear Codeを出力して辞書とビット幅(9bit)をリセット
               emitCode(clearCode);
               dict = new Map();
               codeSize = minCodeSize + 1;
@@ -2292,21 +2528,27 @@
           }
         }
 
+        // 最終コード・EOIコード・残りビット・サブブロック終端を厳密フラッシュ
         emitCode(prefix);
         emitCode(eoiCode);
 
         if (bitCount > 0) {
           outBlock[blockPos++] = bitBuf & 0xff;
+          bitBuf = 0;
+          bitCount = 0;
         }
         flushBlock();
-        this.writeByte(0x00);
+        this.writeByte(0x00); // Block Terminator
       }
 
-      addFrame(imageData, delayMs = 100) {
+      addFrame(imageData, delayMs = 100, options = {}) {
         if (!this.headerWritten) this.writeHeader();
-        const { palette, indexed } = this.quantizeFrame(imageData.data);
+        const reservedColors = options.reservedColors || [];
+        const dither = Boolean(options.dither);
+        const { palette, indexed } = this.quantizeFrame(imageData.data, reservedColors, dither);
         const delayCs = Math.max(2, Math.round(delayMs / 10));
 
+        // Graphics Control Extension: 不透明フレーム前提 (disposal=1, transparent=0 -> 0x04)
         this.writeByte(0x21);
         this.writeByte(0xf9);
         this.writeByte(0x04);
@@ -2315,6 +2557,7 @@
         this.writeByte(0x00);
         this.writeByte(0x00);
 
+        // Image Descriptor (Local Color Table = 256色)
         this.writeByte(0x2c);
         this.writeShort(0);
         this.writeShort(0);
@@ -2663,9 +2906,14 @@
     /**
      * 標準レプリカテンプレートの描画（3:4比率）
      */
-    function drawBuiltInTemplate(targetCtx, W, H) {
-      targetCtx.fillStyle = '#ffffff';
-      targetCtx.fillRect(0, 0, W, H);
+    function drawBuiltInTemplate(targetCtx, W, H, opaqueBgColor = null) {
+      if (opaqueBgColor) {
+        targetCtx.fillStyle = opaqueBgColor;
+        targetCtx.fillRect(0, 0, W, H);
+      } else if (!state.trimOuterMargin) {
+        targetCtx.fillStyle = '#ffffff';
+        targetCtx.fillRect(0, 0, W, H);
+      }
 
       const cardX = W * 0.071;
       const cardY = H * 0.031;
@@ -2674,10 +2922,12 @@
       const cardR = W * 0.028;
 
       targetCtx.save();
-      targetCtx.shadowColor = 'rgba(0, 0, 0, 0.16)';
-      targetCtx.shadowBlur = W * 0.024;
-      targetCtx.shadowOffsetX = 0;
-      targetCtx.shadowOffsetY = W * 0.008;
+      if (!state.trimOuterMargin) {
+        targetCtx.shadowColor = 'rgba(0, 0, 0, 0.16)';
+        targetCtx.shadowBlur = W * 0.024;
+        targetCtx.shadowOffsetX = 0;
+        targetCtx.shadowOffsetY = W * 0.008;
+      }
       targetCtx.fillStyle = '#ffffff';
       targetCtx.beginPath();
       targetCtx.roundRect(cardX, cardY, cardW, cardH, cardR);
@@ -2790,6 +3040,7 @@
 
     /**
      * 汎用Canvas描画関数（ライブプレビュー・高解像度コピー・GIF書き出し共通）
+     * - 内部は基準座標系 (baseW, baseH) で描画し、クロップ矩形分だけ scale + translate して出力
      */
     function renderSceneToCanvas(targetCanvas, options = {}) {
       if (!targetCanvas) return;
@@ -2799,6 +3050,46 @@
       if (state.templateImage) {
         baseW = state.templateImage.naturalWidth || 900;
         baseH = state.templateImage.naturalHeight || 1200;
+      }
+
+      const crop = getCropRect(baseW, baseH);
+      const outW = options.width || Math.round(crop.w);
+      const outH = options.height || Math.round(outW * (crop.h / crop.w));
+
+      if (targetCanvas.width !== outW || targetCanvas.height !== outH) {
+        targetCanvas.width = outW;
+        targetCanvas.height = outH;
+      }
+
+      const timeMs = options.timeMs !== undefined ? options.timeMs : (performance.now() - gifStartTimestamp);
+      const activeSelectedSet = options.selectedTilesOverride || state.selectedTiles;
+
+      targetCtx.save();
+      targetCtx.globalCompositeOperation = 'source-over';
+      targetCtx.globalAlpha = 1.0;
+
+      if (options.opaqueBgColor) {
+        // GIF / JPEG 書き出し時：四隅の透過ノイズを防ぐため最初に完全不透明で背景色塗りつぶし
+        targetCtx.fillStyle = options.opaqueBgColor;
+        targetCtx.fillRect(0, 0, outW, outH);
+      } else {
+        targetCtx.clearRect(0, 0, outW, outH);
+      }
+
+      // クロップ矩形に合わせて座標系を変換（テキスト・グリッド・クリック判定すべてズレなし）
+      const scaleX = outW / crop.w;
+      const scaleY = outH / crop.h;
+      targetCtx.scale(scaleX, scaleY);
+      targetCtx.translate(-crop.x, -crop.y);
+
+      const W = baseW;
+      const H = baseH;
+
+      // 1. ベースレイヤー描画
+      if (state.templateImage) {
+        targetCtx.drawImage(state.templateImage, 0, 0, W, H);
+      } else {
+        drawBuiltInTemplate(targetCtx, W, H, options.opaqueBgColor || null);
       }
 
       const W = options.width || baseW;
@@ -2812,13 +3103,22 @@
       const timeMs = options.timeMs !== undefined ? options.timeMs : (performance.now() - gifStartTimestamp);
       const activeSelectedSet = options.selectedTilesOverride || state.selectedTiles;
 
-      targetCtx.clearRect(0, 0, W, H);
+      targetCtx.globalCompositeOperation = 'source-over';
+      targetCtx.globalAlpha = 1.0;
+
+      if (options.opaqueBgColor) {
+        // GIF書き出し時：透過・半透明ノイズを防ぐため最初に完全不透明で背景色塗りつぶし
+        targetCtx.fillStyle = options.opaqueBgColor;
+        targetCtx.fillRect(0, 0, W, H);
+      } else {
+        targetCtx.clearRect(0, 0, W, H);
+      }
 
       // 1. ベースレイヤー描画
       if (state.templateImage) {
         targetCtx.drawImage(state.templateImage, 0, 0, W, H);
       } else {
-        drawBuiltInTemplate(targetCtx, W, H);
+        drawBuiltInTemplate(targetCtx, W, H, options.opaqueBgColor || '#ffffff');
       }
 
       const lang = getCurrentLang();
@@ -3087,6 +3387,8 @@
           targetCtx.stroke();
         }
       }
+
+      targetCtx.restore();
     }
 
     function renderCanvas() {
@@ -3094,11 +3396,11 @@
     }
 
     /**
-     * 個別タイルモードの貼り付け先ドロップダウン更新
+     * 個別タイル貼り付け先セレクトの選択肢を更新
      */
     function updateTilePasteTargetOptions() {
-      const n = state.gridSize;
-      const total = n * n;
+      if (!el.tilePasteTarget) return;
+      const total = state.gridSize * state.gridSize;
       const prevVal = el.tilePasteTarget.value || 'auto';
       el.tilePasteTarget.innerHTML = '';
 
@@ -3204,6 +3506,7 @@
      */
     function applyTemplateImage(img, labelName) {
       state.templateImage = img;
+      state.templateBounds = detectTemplateBounds(img);
       const sampled = sampleHeaderColor(img);
       state.themeColor = sampled;
       el.themeColor.value = sampled;
@@ -3216,7 +3519,7 @@
       setStatus(
         el.templateLoadStatus,
         'success',
-        `読み込み成功：${labelName}（${img.naturalWidth}×${img.naturalHeight}px）`
+        `読み込み成功：${labelName}（${img.naturalWidth}×${img.naturalHeight}px / 検出カード領域 ${state.templateBounds.w}×${state.templateBounds.h}px）`
       );
       renderCanvas();
       showToast('ベーステンプレート画像を読み込みました');
@@ -3570,6 +3873,7 @@
 
       $('btn-clear-template').addEventListener('click', () => {
         state.templateImage = null;
+        state.templateBounds = null;
         el.templateFileInput.value = '';
         el.templateStatusBadge.textContent = '標準レプリカ使用中';
         el.templateLoadedControls.classList.add('hidden');
@@ -3578,120 +3882,25 @@
         showToast('標準レプリカに戻しました');
       });
 
-      document.querySelectorAll('.header-mode-btn').forEach(btn => {
-        btn.addEventListener('click', () => {
-          state.templateHeaderMode = btn.dataset.headerMode;
-          document.querySelectorAll('.header-mode-btn').forEach(b => b.classList.remove('active'));
-          btn.classList.add('active');
-          el.blankAdjustBox.classList.toggle('hidden', state.templateHeaderMode !== 'fill-blanks');
+      // 外側の透明・余白切り捨て設定
+      if (el.trimOuterMargin) {
+        el.trimOuterMargin.addEventListener('change', (e) => {
+          state.trimOuterMargin = e.target.checked;
+          if (el.trimPadRow) {
+            el.trimPadRow.classList.toggle('hidden', !state.trimOuterMargin);
+          }
           renderCanvas();
         });
-      });
-
-      const blankHX = bindRangeAndNumber({ rangeId: 'blank-h-x', numId: 'blank-h-x-num', min: 10, max: 45, decimals: 1, onValue: v => { state.blanks.hx = v; renderCanvas(); } });
-      const blankHY = bindRangeAndNumber({ rangeId: 'blank-h-y', numId: 'blank-h-y-num', min: 6, max: 15, decimals: 1, onValue: v => { state.blanks.hy = v; renderCanvas(); } });
-      const blankHSize = bindRangeAndNumber({ rangeId: 'blank-h-size', numId: 'blank-h-size-num', min: 20, max: 60, decimals: 0, onValue: v => { state.blanks.hSize = v; renderCanvas(); } });
-      const blankSX = bindRangeAndNumber({ rangeId: 'blank-s-x', numId: 'blank-s-x-num', min: 8, max: 30, decimals: 1, onValue: v => { state.blanks.sx = v; renderCanvas(); } });
-      const blankSY = bindRangeAndNumber({ rangeId: 'blank-s-y', numId: 'blank-s-y-num', min: 11, max: 19, decimals: 1, onValue: v => { state.blanks.sy = v; renderCanvas(); } });
-      const blankSSize = bindRangeAndNumber({ rangeId: 'blank-s-size', numId: 'blank-s-size-num', min: 14, max: 36, decimals: 0, onValue: v => { state.blanks.sSize = v; renderCanvas(); } });
-
-      $('btn-reset-blanks').addEventListener('click', () => {
-        state.blanks = { hx: 28.5, hy: 10.2, hSize: 40, sx: 20.8, sy: 14.3, sSize: 22 };
-        blankHX.set(28.5); blankHY.set(10.2); blankHSize.set(40);
-        blankSX.set(20.8); blankSY.set(14.3); blankSSize.set(22);
-        renderCanvas();
-      });
-
-      const regTop = bindRangeAndNumber({ rangeId: 'region-top', numId: 'region-top-num', min: 15, max: 35, decimals: 1, onValue: v => { state.regions.grid.top = v / 100; renderCanvas(); } });
-      const regBottom = bindRangeAndNumber({ rangeId: 'region-bottom', numId: 'region-bottom-num', min: 70, max: 90, decimals: 1, onValue: v => { state.regions.grid.bottom = v / 100; renderCanvas(); } });
-      const regLeft = bindRangeAndNumber({ rangeId: 'region-left', numId: 'region-left-num', min: 2, max: 15, decimals: 1, onValue: v => { state.regions.grid.left = v / 100; renderCanvas(); } });
-      const regRight = bindRangeAndNumber({ rangeId: 'region-right', numId: 'region-right-num', min: 85, max: 98, decimals: 1, onValue: v => { state.regions.grid.right = v / 100; renderCanvas(); } });
-
-      $('btn-reset-regions').addEventListener('click', () => {
-        state.regions.grid = { top: 0.220, bottom: 0.832, left: 0.085, right: 0.915 };
-        regTop.set(22.0); regBottom.set(83.2); regLeft.set(8.5); regRight.set(91.5);
-        renderCanvas();
-      });
-
-      // --- 2. 言語・テキスト設定 ---
-      el.langSelect.addEventListener('change', (e) => {
-        state.langCode = e.target.value;
-        const lang = getCurrentLang();
-        state.target = lang.samples[0];
-        el.targetInput.value = state.target;
-        el.rtlBadge.classList.toggle('hidden', !lang.rtl);
-
-        state.customPrivacy = '';
-        el.customPrivacy.value = lang.privacy;
-
-        if (state.templateImage && state.langCode !== 'ja' && state.templateHeaderMode === 'fill-blanks') {
-          const overwriteBtn = document.querySelector('.header-mode-btn[data-header-mode="overwrite"]');
-          if (overwriteBtn) overwriteBtn.click();
-        }
-        renderCanvas();
-      });
-
-      el.targetInput.addEventListener('input', (e) => {
-        state.target = e.target.value;
-        renderCanvas();
-      });
-
-      $('btn-sample-target').addEventListener('click', () => {
-        const lang = getCurrentLang();
-        const idx = (lang.samples.indexOf(state.target) + 1) % lang.samples.length;
-        state.target = lang.samples[idx];
-        el.targetInput.value = state.target;
-        renderCanvas();
-      });
-
-      el.autoSwitchBtn.addEventListener('change', (e) => {
-        state.autoSwitchBtn = e.target.checked;
-        renderCanvas();
-      });
-
-      el.keepOriginalPrivacy.addEventListener('change', (e) => {
-        state.keepOriginalPrivacy = e.target.checked;
-        renderCanvas();
-      });
-
-      el.customPrivacy.addEventListener('input', (e) => {
-        state.customPrivacy = e.target.value;
-        renderCanvas();
-      });
-
-      el.customHeading.addEventListener('input', (e) => {
-        state.customHeading = e.target.value;
-        renderCanvas();
-      });
-
-      el.customSubtitle.addEventListener('input', (e) => {
-        state.customSubtitle = e.target.value;
-        renderCanvas();
-      });
-
-      el.customButton.addEventListener('input', (e) => {
-        state.customButton = e.target.value;
-        renderCanvas();
-      });
-
-      $('btn-reset-text').addEventListener('click', () => {
-        state.customHeading = '';
-        state.customSubtitle = '';
-        state.customButton = '';
-        el.customHeading.value = '';
-        el.customSubtitle.value = '';
-        el.customButton.value = '';
-        renderCanvas();
-      });
+      }
 
       bindRangeAndNumber({
-        rangeId: 'letter-spacing-slider',
-        numId: 'letter-spacing-num',
-        min: -2,
-        max: 4,
-        decimals: 1,
+        rangeId: 'trim-margin-pad',
+        numId: 'trim-margin-pad-num',
+        min: -20,
+        max: 30,
+        decimals: 0,
         onValue: (v) => {
-          state.letterSpacing = v;
+          state.trimMarginPad = v;
           renderCanvas();
         }
       });
@@ -3941,8 +4150,15 @@
       // --- 5. プレビューCanvasクリック＆選択解除 ---
       canvas.addEventListener('click', (e) => {
         const rect = canvas.getBoundingClientRect();
-        const normX = (e.clientX - rect.left) / rect.width;
-        const normY = (e.clientY - rect.top) / rect.height;
+        const baseW = state.templateImage ? (state.templateImage.naturalWidth || 900) : 900;
+        const baseH = state.templateImage ? (state.templateImage.naturalHeight || 1200) : 1200;
+        const crop = getCropRect(baseW, baseH);
+
+        // クロップ後Canvas上のクリック位置を基準座標系へ逆変換
+        const clickX = ((e.clientX - rect.left) / rect.width) * crop.w + crop.x;
+        const clickY = ((e.clientY - rect.top) / rect.height) * crop.h + crop.y;
+        const normX = clickX / baseW;
+        const normY = clickY / baseH;
 
         const gr = state.regions.grid;
         if (normX < gr.left || normX > gr.right || normY < gr.top || normY > gr.bottom) return;
@@ -4041,9 +4257,10 @@
         try {
           const baseW = state.templateImage ? state.templateImage.naturalWidth : 900;
           const baseH = state.templateImage ? state.templateImage.naturalHeight : 1200;
+          const crop = getCropRect(baseW, baseH);
           const maxSide = 4096;
-          let targetW = Math.round(baseW * state.copyScale);
-          let targetH = Math.round(baseH * state.copyScale);
+          let targetW = Math.round(crop.w * state.copyScale);
+          let targetH = Math.round(crop.h * state.copyScale);
           if (Math.max(targetW, targetH) > maxSide) {
             const ratio = maxSide / Math.max(targetW, targetH);
             targetW = Math.round(targetW * ratio);
@@ -4092,7 +4309,7 @@
       bindRangeAndNumber({ rangeId: 'gif-start-slider', numId: 'gif-start-num', min: 0, max: 60, decimals: 1, onValue: v => { state.gifSettings.start = v; } });
       bindRangeAndNumber({ rangeId: 'gif-dur-slider', numId: 'gif-dur-num', min: 0.5, max: 15, decimals: 1, onValue: v => { state.gifSettings.duration = v; } });
       bindRangeAndNumber({ rangeId: 'gif-fps-slider', numId: 'gif-fps-num', min: 5, max: 20, decimals: 0, onValue: v => { state.gifSettings.fps = v; } });
-      const gifWidthSync = bindRangeAndNumber({ rangeId: 'gif-width-slider', numId: 'gif-width-num', min: 240, max: 800, decimals: 0, onValue: v => { state.gifSettings.width = v; } });
+      const gifWidthSync = bindRangeAndNumber({ rangeId: 'gif-width-slider', numId: 'gif-width-num', min: 320, max: 900, decimals: 0, onValue: v => { state.gifSettings.width = v; } });
 
       document.querySelectorAll('.gif-width-preset').forEach(btn => {
         btn.addEventListener('click', () => {
@@ -4101,6 +4318,29 @@
           gifWidthSync.set(w);
         });
       });
+
+      document.querySelectorAll('.gif-bg-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const col = btn.dataset.gifBg;
+          state.gifSettings.bgColor = col;
+          if (el.gifBgCustom) el.gifBgCustom.value = col;
+          document.querySelectorAll('.gif-bg-btn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+        });
+      });
+
+      if (el.gifBgCustom) {
+        el.gifBgCustom.addEventListener('input', (e) => {
+          state.gifSettings.bgColor = e.target.value;
+          document.querySelectorAll('.gif-bg-btn').forEach(b => b.classList.remove('active'));
+        });
+      }
+
+      if (el.gifDitherCheck) {
+        el.gifDitherCheck.addEventListener('change', (e) => {
+          state.gifSettings.dither = e.target.checked;
+        });
+      }
 
       document.querySelectorAll('.gif-loop-btn').forEach(btn => {
         btn.addEventListener('click', () => {
@@ -4135,14 +4375,24 @@
 
       $('btn-export-gif').addEventListener('click', async () => {
         gifExportCancelled = false;
-        const { start, duration, fps, width, loop, seqCheck } = state.gifSettings;
+        const { start, duration, fps, width, loop, bgColor, dither, seqCheck } = state.gifSettings;
         const baseW = state.templateImage ? state.templateImage.naturalWidth : 900;
         const baseH = state.templateImage ? state.templateImage.naturalHeight : 1200;
-        const outW = Math.max(200, Math.min(800, Math.round(width)));
-        const outH = Math.round(outW * (baseH / baseW));
+        const crop = getCropRect(baseW, baseH);
+
+        const outW = Math.max(200, Math.min(900, Math.round(width)));
+        const outH = Math.round(outW * (crop.h / crop.w));
 
         const totalFrames = Math.max(2, Math.round(duration * fps));
         const delayMs = Math.round(1000 / fps);
+
+        // パレット先頭に厳密登録する予約色（外側背景色・純白・純黒・ヘッダー青）
+        const reservedColors = [
+          hexToRgbArray(bgColor),
+          [255, 255, 255],
+          [0, 0, 0],
+          hexToRgbArray(state.themeColor || '#1a73e8')
+        ];
 
         const activeVideos = [];
         if (state.imageMode === 'single' && state.singleImage && state.singleImage.kind === 'video') {
@@ -4165,12 +4415,12 @@
         setStatus(el.exportStatus, 'loading', 'アニメーションGIFを作成中...');
 
         try {
-          const offCanvas = document.createElement('canvas');
-          offCanvas.width = outW;
-          offCanvas.height = outH;
-          const offCtx = offCanvas.getContext('2d', { willReadFrequently: true });
-          const encoder = new SimpleGifEncoder(outW, outH, loop);
+          const outCanvas = document.createElement('canvas');
+          outCanvas.width = outW;
+          outCanvas.height = outH;
+          const outCtx = outCanvas.getContext('2d', { willReadFrequently: true });
 
+          const encoder = new SimpleGifEncoder(outW, outH, loop);
           const orderedSelected = Array.from(state.selectedTiles).sort((a, b) => a - b);
 
           for (let f = 0; f < totalFrames; f++) {
@@ -4193,15 +4443,23 @@
               selectedOverride = new Set(orderedSelected.slice(0, Math.min(orderedSelected.length, stepCount)));
             }
 
-            renderSceneToCanvas(offCanvas, {
+            // クロップ適用済み・完全不透明背景色でフレームを描画
+            renderSceneToCanvas(outCanvas, {
               width: outW,
               height: outH,
               timeMs,
-              selectedTilesOverride: selectedOverride
+              selectedTilesOverride: selectedOverride,
+              opaqueBgColor: bgColor
             });
 
-            const imgData = offCtx.getImageData(0, 0, outW, outH);
-            encoder.addFrame(imgData, delayMs);
+            // アルファ合成後の完全不透明RGB（alpha=255）のみをエンコーダへ渡す
+            const imgData = outCtx.getImageData(0, 0, outW, outH);
+            const px = imgData.data;
+            for (let i = 3; i < px.length; i += 4) {
+              px[i] = 255;
+            }
+
+            encoder.addFrame(imgData, delayMs, { reservedColors, dither });
 
             const pct = Math.round(((f + 1) / totalFrames) * 100);
             el.gifProgressFill.style.width = `${pct}%`;
@@ -4278,6 +4536,8 @@
           templateStatusBadge: $('template-status-badge'),
           templateLoadedControls: $('template-loaded-controls'),
           templateInfoText: $('template-info-text'),
+          trimOuterMargin: $('trim-outer-margin'),
+          trimPadRow: $('trim-pad-row'),
           blankAdjustBox: $('blank-adjust-box'),
           langSelect: $('lang-select'),
           targetInput: $('target-input'),
@@ -4310,6 +4570,8 @@
           gifProgressWrap: $('gif-progress-wrap'),
           gifProgressText: $('gif-progress-text'),
           gifProgressFill: $('gif-progress-fill'),
+          gifBgCustom: $('gif-bg-custom'),
+          gifDitherCheck: $('gif-dither-check'),
           gifSeqCheck: $('gif-seq-check'),
           saveFallbackBox: $('save-fallback-box'),
           saveFallbackImg: $('save-fallback-img'),
