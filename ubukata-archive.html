@@ -1,0 +1,2288 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>UBUKATA ARCHIVE ◇ 生形真一 個人用推しログ＆リフ・機材辞典</title>
+  <meta name="description" content="ギタリスト生形真一（ELLEGARDEN / Nothing's Carved In Stone / ソロ・客演）のライブ参戦記録、推し曲・神リフ辞典、使用機材メモを一元管理する個人用アーカイブアプリ。" />
+  <style>
+    .ubk-theme {
+      --bg-main: #111210;
+      --bg-elevated: #171915;
+      --bg-card: #1C1E1A;
+      --bg-card-hover: #222520;
+      --bg-input: #141613;
+      --accent-olive: #7A8450;
+      --accent-olive-bright: #929E62;
+      --accent-olive-dim: rgba(122, 132, 80, 0.18);
+      --accent-gold: #C2A86D;
+      --accent-gold-dim: rgba(194, 168, 109, 0.16);
+      --text-main: #EAE8E1;
+      --text-muted: #A4A29A;
+      --text-subtle: #6E6D66;
+      --border-base: #2B2E28;
+      --border-strong: #3B3F36;
+      --danger: #B85C52;
+      --danger-dim: rgba(184, 92, 82, 0.16);
+
+      --tag-elle-bg: rgba(184, 92, 82, 0.18);
+      --tag-elle-border: rgba(208, 112, 101, 0.45);
+      --tag-elle-text: #E29B92;
+
+      --tag-ncis-bg: rgba(122, 132, 80, 0.22);
+      --tag-ncis-border: rgba(146, 158, 98, 0.5);
+      --tag-ncis-text: #B8C389;
+
+      --tag-solo-bg: rgba(194, 168, 109, 0.18);
+      --tag-solo-border: rgba(194, 168, 109, 0.48);
+      --tag-solo-text: #D9C38F;
+
+      --radius-sm: 3px;
+      --radius-md: 5px;
+      --shadow-card: 0 10px 28px rgba(0, 0, 0, 0.42);
+      --font-sans: "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Yu Gothic UI", "Meiryo", system-ui, -apple-system, sans-serif;
+      --font-mono: ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    }
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      background-color: #111210;
+      color: #EAE8E1;
+      font-family: var(--font-sans);
+      font-size: 15px;
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body.ubk-theme {
+      min-height: 100vh;
+      background-color: var(--bg-main);
+      background-image:
+        radial-gradient(ellipse at 18% 0%, rgba(122, 132, 80, 0.09) 0%, transparent 55%),
+        radial-gradient(ellipse at 85% 12%, rgba(194, 168, 109, 0.06) 0%, transparent 50%);
+      padding-bottom: 84px;
+    }
+
+    @media (min-width: 768px) {
+      body.ubk-theme {
+        padding-bottom: 36px;
+      }
+    }
+
+    .diamond-mark {
+      display: inline-block;
+      color: var(--accent-gold);
+      font-style: normal;
+      letter-spacing: 0;
+      transform: scaleX(0.78);
+      user-select: none;
+    }
+
+    .diamond-hole-svg {
+      width: 14px;
+      height: 26px;
+      flex-shrink: 0;
+      stroke: var(--accent-gold);
+      fill: rgba(194, 168, 109, 0.1);
+    }
+
+    .diamond-divider {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin: 22px 0 16px;
+      color: var(--accent-gold);
+      font-size: 12px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+    }
+
+    .diamond-divider::before,
+    .diamond-divider::after {
+      content: "";
+      flex: 1;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, var(--border-strong), transparent);
+    }
+
+    .site-header {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(17, 18, 16, 0.92);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border-base);
+    }
+
+    .header-inner {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .brand-block {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      min-width: 0;
+    }
+
+    .brand-title {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      color: var(--text-main);
+      text-transform: uppercase;
+      line-height: 1.2;
+    }
+
+    .brand-sub {
+      margin: 2px 0 0;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .desktop-tabs {
+      display: none;
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 0 16px;
+      border-top: 1px solid rgba(255, 255, 255, 0.03);
+    }
+
+    @media (min-width: 768px) {
+      .desktop-tabs {
+        display: flex;
+        gap: 4px;
+      }
+    }
+
+    .desktop-tab-btn {
+      appearance: none;
+      background: transparent;
+      border: none;
+      border-bottom: 2px solid transparent;
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 0.12em;
+      padding: 11px 18px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: color 0.18s ease, border-color 0.18s ease, background-color 0.18s ease;
+    }
+
+    .desktop-tab-btn:hover {
+      color: var(--text-main);
+      background: rgba(255, 255, 255, 0.02);
+    }
+
+    .desktop-tab-btn.is-active {
+      color: var(--accent-gold);
+      border-bottom-color: var(--accent-olive);
+      background: linear-gradient(180deg, transparent, rgba(122, 132, 80, 0.1));
+    }
+
+    .mobile-tabbar {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      z-index: 50;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      background: rgba(20, 22, 19, 0.96);
+      backdrop-filter: blur(12px);
+      border-top: 1px solid var(--border-strong);
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    @media (min-width: 768px) {
+      .mobile-tabbar {
+        display: none;
+      }
+    }
+
+    .mobile-tab-btn {
+      appearance: none;
+      background: transparent;
+      border: none;
+      border-top: 2px solid transparent;
+      color: var(--text-muted);
+      padding: 9px 4px 10px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      letter-spacing: 0.06em;
+      transition: color 0.16s ease, background-color 0.16s ease;
+    }
+
+    .mobile-tab-btn svg {
+      width: 18px;
+      height: 18px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 1.75;
+    }
+
+    .mobile-tab-btn.is-active {
+      color: var(--accent-gold);
+      border-top-color: var(--accent-olive);
+      background: rgba(122, 132, 80, 0.12);
+    }
+
+    .app-main {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 20px 16px 32px;
+    }
+
+    .tab-panel {
+      display: none;
+      animation: panelFade 0.2s ease-out;
+    }
+
+    .tab-panel.is-active {
+      display: block;
+    }
+
+    @keyframes panelFade {
+      from {
+        opacity: 0;
+        transform: translateY(4px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .section-heading-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .section-title {
+      margin: 0;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: var(--text-main);
+    }
+
+    .section-kicker {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      letter-spacing: 0.14em;
+      color: var(--accent-gold);
+      text-transform: uppercase;
+      display: block;
+      margin-bottom: 2px;
+    }
+
+    .tactical-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-base);
+      border-radius: var(--radius-md);
+      padding: 18px;
+      box-shadow: var(--shadow-card);
+      position: relative;
+      transition: border-color 0.18s ease, background-color 0.18s ease;
+    }
+
+    .tactical-card:hover {
+      border-color: var(--border-strong);
+    }
+
+    .tactical-card--hero {
+      background:
+        linear-gradient(135deg, rgba(122, 132, 80, 0.14) 0%, rgba(28, 30, 26, 0.96) 48%, rgba(194, 168, 109, 0.08) 100%),
+        var(--bg-card);
+      border-color: rgba(122, 132, 80, 0.42);
+    }
+
+    .card-corner-label {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      letter-spacing: 0.14em;
+      color: var(--accent-gold);
+      text-transform: uppercase;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .countdown-layout {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 18px;
+      align-items: center;
+    }
+
+    @media (min-width: 720px) {
+      .countdown-layout {
+        grid-template-columns: 1.35fr 1fr;
+      }
+    }
+
+    .next-live-title {
+      margin: 8px 0 6px;
+      font-size: 22px;
+      font-weight: 700;
+      line-height: 1.3;
+      color: var(--text-main);
+    }
+
+    .next-live-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px 16px;
+      font-size: 13px;
+      color: var(--text-muted);
+      margin-top: 8px;
+    }
+
+    .countdown-box {
+      background: rgba(17, 18, 16, 0.72);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-md);
+      padding: 16px;
+      text-align: center;
+    }
+
+    .countdown-number-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .countdown-days {
+      font-family: var(--font-mono);
+      font-size: 44px;
+      font-weight: 800;
+      line-height: 1;
+      color: var(--accent-gold);
+      letter-spacing: 0.03em;
+    }
+
+    .countdown-unit {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      letter-spacing: 0.14em;
+      color: var(--text-muted);
+    }
+
+    .countdown-status {
+      margin-top: 6px;
+      font-size: 12px;
+      color: var(--accent-olive-bright);
+      font-family: var(--font-mono);
+      letter-spacing: 0.08em;
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-top: 16px;
+    }
+
+    @media (min-width: 640px) {
+      .stats-grid {
+        gap: 14px;
+      }
+    }
+
+    .stat-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-base);
+      border-radius: var(--radius-md);
+      padding: 14px 12px;
+      cursor: pointer;
+      text-align: left;
+      transition: border-color 0.18s ease, transform 0.15s ease, background-color 0.18s ease;
+    }
+
+    .stat-card:hover {
+      border-color: var(--accent-olive);
+      background: var(--bg-card-hover);
+      transform: translateY(-1px);
+    }
+
+    .stat-label {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      letter-spacing: 0.1em;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+    }
+
+    .stat-value {
+      margin-top: 6px;
+      font-family: var(--font-mono);
+      font-size: 28px;
+      font-weight: 700;
+      line-height: 1.1;
+      color: var(--text-main);
+    }
+
+    .stat-sub {
+      margin-top: 4px;
+      font-size: 11px;
+      color: var(--accent-gold);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .riff-spotlight-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .riff-time-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--accent-gold);
+      background: var(--accent-gold-dim);
+      border: 1px solid rgba(194, 168, 109, 0.36);
+      padding: 3px 9px;
+      border-radius: var(--radius-sm);
+    }
+
+    .project-badge {
+      display: inline-flex;
+      align-items: center;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      padding: 2px 8px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      white-space: nowrap;
+    }
+
+    .project-badge[data-project="ELLEGARDEN"] {
+      background: var(--tag-elle-bg);
+      border-color: var(--tag-elle-border);
+      color: var(--tag-elle-text);
+    }
+
+    .project-badge[data-project="NCIS"] {
+      background: var(--tag-ncis-bg);
+      border-color: var(--tag-ncis-border);
+      color: var(--tag-ncis-text);
+    }
+
+    .project-badge[data-project="ソロ・その他"] {
+      background: var(--tag-solo-bg);
+      border-color: var(--tag-solo-border);
+      color: var(--tag-solo-text);
+    }
+
+    .gear-cat-badge {
+      display: inline-flex;
+      align-items: center;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      padding: 2px 8px;
+      border-radius: var(--radius-sm);
+      background: var(--accent-olive-dim);
+      border: 1px solid rgba(122, 132, 80, 0.45);
+      color: #C7D19C;
+    }
+
+    .hash-tag-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 10px;
+    }
+
+    .hash-tag {
+      appearance: none;
+      background: rgba(255, 255, 255, 0.035);
+      border: 1px solid var(--border-strong);
+      color: var(--accent-gold);
+      font-size: 12px;
+      padding: 2px 8px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .hash-tag:hover {
+      background: var(--accent-gold-dim);
+      border-color: var(--accent-gold);
+    }
+
+    .btn {
+      appearance: none;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-elevated);
+      color: var(--text-main);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      padding: 8px 14px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+    }
+
+    .btn:hover {
+      background: var(--bg-card-hover);
+      border-color: var(--accent-gold);
+    }
+
+    .btn-primary {
+      background: var(--accent-olive);
+      border-color: var(--accent-olive-bright);
+      color: #111210;
+      font-weight: 700;
+    }
+
+    .btn-primary:hover {
+      background: var(--accent-olive-bright);
+      border-color: var(--accent-gold);
+    }
+
+    .btn-ghost {
+      background: transparent;
+      border-color: var(--border-base);
+      color: var(--text-muted);
+      padding: 6px 10px;
+      font-size: 12px;
+    }
+
+    .btn-ghost:hover {
+      color: var(--text-main);
+      border-color: var(--border-strong);
+      background: rgba(255, 255, 255, 0.03);
+    }
+
+    .btn-danger {
+      background: transparent;
+      border-color: rgba(184, 92, 82, 0.4);
+      color: #DF8D84;
+      padding: 6px 10px;
+      font-size: 12px;
+    }
+
+    .btn-danger:hover {
+      background: var(--danger-dim);
+      border-color: var(--danger);
+    }
+
+    .filter-bar {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-base);
+      border-radius: var(--radius-md);
+      padding: 12px;
+      margin-bottom: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    @media (min-width: 720px) {
+      .filter-bar {
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+      }
+    }
+
+    .pill-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .filter-pill {
+      appearance: none;
+      background: var(--bg-input);
+      border: 1px solid var(--border-base);
+      color: var(--text-muted);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 5px 11px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .filter-pill:hover {
+      color: var(--text-main);
+      border-color: var(--border-strong);
+    }
+
+    .filter-pill.is-active {
+      background: var(--accent-olive-dim);
+      border-color: var(--accent-olive);
+      color: var(--text-main);
+    }
+
+    .search-input-wrap {
+      position: relative;
+      flex: 1;
+      max-width: 100%;
+    }
+
+    @media (min-width: 720px) {
+      .search-input-wrap {
+        max-width: 300px;
+      }
+    }
+
+    .input-field,
+    .select-field,
+    .textarea-field {
+      width: 100%;
+      background: var(--bg-input);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      color: var(--text-main);
+      font-family: inherit;
+      font-size: 14px;
+      padding: 8px 11px;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .input-field::placeholder,
+    .textarea-field::placeholder {
+      color: var(--text-subtle);
+    }
+
+    .input-field:focus,
+    .select-field:focus,
+    .textarea-field:focus {
+      outline: none;
+      border-color: var(--accent-olive-bright);
+      box-shadow: 0 0 0 2px rgba(122, 132, 80, 0.22);
+    }
+
+    .textarea-field {
+      resize: vertical;
+      min-height: 88px;
+      line-height: 1.55;
+    }
+
+    .records-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .cards-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 14px;
+    }
+
+    @media (min-width: 680px) {
+      .cards-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    .record-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .record-title {
+      margin: 6px 0 4px;
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--text-main);
+      line-height: 1.35;
+    }
+
+    .meta-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 14px;
+      font-size: 12.5px;
+      color: var(--text-muted);
+      margin-top: 6px;
+    }
+
+    .meta-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .meta-key {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--accent-gold);
+      letter-spacing: 0.06em;
+    }
+
+    .record-note {
+      margin: 12px 0 0;
+      font-size: 14px;
+      color: var(--text-main);
+      white-space: pre-wrap;
+      line-height: 1.65;
+    }
+
+    .setlist-details {
+      margin-top: 12px;
+      background: rgba(17, 18, 16, 0.58);
+      border: 1px solid var(--border-base);
+      border-radius: var(--radius-sm);
+      padding: 8px 12px;
+    }
+
+    .setlist-details summary {
+      cursor: pointer;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      letter-spacing: 0.08em;
+      color: var(--accent-gold);
+      user-select: none;
+    }
+
+    .setlist-ol {
+      margin: 10px 0 4px;
+      padding-left: 22px;
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 4px 18px;
+      font-size: 13px;
+      color: var(--text-main);
+    }
+
+    @media (min-width: 640px) {
+      .setlist-ol {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    .setlist-ol li::marker {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--accent-olive-bright);
+    }
+
+    .card-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 36px 18px;
+      background: var(--bg-card);
+      border: 1px dashed var(--border-strong);
+      border-radius: var(--radius-md);
+      color: var(--text-muted);
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 80;
+      background: rgba(8, 9, 8, 0.8);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .modal-backdrop.is-open {
+      display: flex;
+    }
+
+    .modal-panel {
+      width: 100%;
+      max-width: 580px;
+      max-height: 90vh;
+      overflow-y: auto;
+      background: var(--bg-card);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-md);
+      padding: 20px;
+      box-shadow: 0 22px 50px rgba(0, 0, 0, 0.65);
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border-base);
+      margin-bottom: 16px;
+    }
+
+    .modal-title {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 13px;
+    }
+
+    @media (min-width: 560px) {
+      .form-row-2 {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+      }
+    }
+
+    .form-label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-bottom: 5px;
+      letter-spacing: 0.04em;
+    }
+
+    .form-label .req {
+      color: var(--accent-gold);
+      margin-left: 3px;
+    }
+
+    .modal-footer {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 18px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border-base);
+    }
+
+    .toast-msg {
+      position: fixed;
+      right: 16px;
+      bottom: 90px;
+      z-index: 95;
+      background: #23261F;
+      border: 1px solid var(--accent-olive);
+      color: var(--text-main);
+      padding: 10px 15px;
+      border-radius: var(--radius-sm);
+      font-size: 13px;
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.5);
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(8px);
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+
+    @media (min-width: 768px) {
+      .toast-msg {
+        bottom: 24px;
+      }
+    }
+
+    .toast-msg.is-visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  </style>
+</head>
+<body class="ubk-theme">
+  <!-- Header -->
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="brand-block">
+        <svg class="diamond-hole-svg" viewBox="0 0 16 32" aria-hidden="true">
+          <polygon points="8,1 15,16 8,31 1,16" stroke-width="1.4" />
+          <line x1="8" y1="6" x2="8" y2="26" stroke-width="0.9" opacity="0.55" />
+        </svg>
+        <div style="min-width:0;">
+          <h1 class="brand-title">UBUKATA ARCHIVE <span class="diamond-mark">◇</span> 0355</h1>
+          <p class="brand-sub">ELLEGARDEN / Nothing's Carved In Stone / SOLO &amp; GUEST</p>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <button type="button" class="btn btn-ghost" id="header-export-btn" data-action-export title="JSON形式でバックアップ保存">
+          EXPORT
+        </button>
+        <button type="button" class="btn btn-ghost" id="header-import-btn" data-action-import title="JSONバックアップを読み込み">
+          IMPORT
+        </button>
+        <input type="file" id="json-import-input" accept="application/json,.json" hidden />
+      </div>
+    </div>
+
+    <!-- PC Top Tab Navigation -->
+    <nav class="desktop-tabs" aria-label="メインナビゲーション（PC）">
+      <button type="button" class="desktop-tab-btn is-active" data-tab-target="home" id="desk-tab-home" aria-selected="true">
+        <span class="diamond-mark">◇</span> HOME
+      </button>
+      <button type="button" class="desktop-tab-btn" data-tab-target="livelog" id="desk-tab-livelog" aria-selected="false">
+        <span class="diamond-mark">◇</span> LIVE LOG
+      </button>
+      <button type="button" class="desktop-tab-btn" data-tab-target="riff" id="desk-tab-riff" aria-selected="false">
+        <span class="diamond-mark">◇</span> RIFF &amp; SONG
+      </button>
+      <button type="button" class="desktop-tab-btn" data-tab-target="gear" id="desk-tab-gear" aria-selected="false">
+        <span class="diamond-mark">◇</span> GEAR
+      </button>
+    </nav>
+  </header>
+
+  <!-- Main Content -->
+  <main class="app-main">
+    <!-- 1. HOME -->
+    <section class="tab-panel is-active" id="panel-home" aria-labelledby="desk-tab-home">
+      <div class="tactical-card tactical-card--hero" id="home-countdown-card"></div>
+
+      <div class="stats-grid" id="home-stats-grid"></div>
+
+      <div class="diamond-divider"><span>◇ TODAY'S PICKUP RIFF ◇</span></div>
+
+      <div class="tactical-card" id="home-today-riff"></div>
+
+      <div class="diamond-divider"><span>◇ DATA BACKUP &amp; STORAGE ◇</span></div>
+
+      <div class="tactical-card" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;">
+        <div>
+          <span class="section-kicker">LOCAL STORAGE AUTO-SAVE</span>
+          <p style="margin:2px 0 0;font-size:13px;color:var(--text-muted);">
+            すべての記録はこのブラウザの <code>localStorage</code> に自動保存されます。機種変更やブラウザ整理の前にJSON書き出しでバックアップできます。
+          </p>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;">
+          <button type="button" class="btn" id="home-export-btn" data-action-export>◇ JSONエクスポート</button>
+          <button type="button" class="btn" id="home-import-btn" data-action-import>JSONインポート</button>
+          <button type="button" class="btn btn-ghost" id="btn-json-text">JSON表示・貼付</button>
+          <button type="button" class="btn btn-ghost" id="btn-reset-sample">初期サンプル復元</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. LIVE LOG -->
+    <section class="tab-panel" id="panel-livelog" aria-labelledby="desk-tab-livelog">
+      <div class="section-heading-row">
+        <div>
+          <span class="section-kicker">GIG &amp; SETLIST RECORDS</span>
+          <h2 class="section-title"><span class="diamond-mark">◇</span> LIVE LOG（参戦記録）</h2>
+        </div>
+        <button type="button" class="btn btn-primary" id="btn-add-live">＋ 参戦記録を追加</button>
+      </div>
+
+      <div class="filter-bar">
+        <div class="pill-group" role="group" aria-label="名義タグ絞り込み">
+          <button type="button" class="filter-pill is-active" data-live-filter="ALL">ALL</button>
+          <button type="button" class="filter-pill" data-live-filter="ELLEGARDEN">ELLEGARDEN</button>
+          <button type="button" class="filter-pill" data-live-filter="NCIS">NCIS</button>
+          <button type="button" class="filter-pill" data-live-filter="ソロ・その他">ソロ・その他</button>
+        </div>
+        <div class="search-input-wrap">
+          <input
+            type="search"
+            class="input-field"
+            id="live-search-input"
+            placeholder="ライブ名・会場・ギター・セトリ検索..."
+            aria-label="参戦記録をキーワード検索"
+          />
+        </div>
+      </div>
+
+      <div class="records-stack" id="livelog-list"></div>
+    </section>
+
+    <!-- 3. RIFF & SONG -->
+    <section class="tab-panel" id="panel-riff" aria-labelledby="desk-tab-riff">
+      <div class="section-heading-row">
+        <div>
+          <span class="section-kicker">FAVORITE PHRASES &amp; TIMESTAMPS</span>
+          <h2 class="section-title"><span class="diamond-mark">◇</span> RIFF &amp; SONG（推し曲・神リフ辞典）</h2>
+        </div>
+        <button type="button" class="btn btn-primary" id="btn-add-riff">＋ 推しリフを登録</button>
+      </div>
+
+      <div class="filter-bar">
+        <div class="pill-group" role="group" aria-label="名義タグ絞り込み">
+          <button type="button" class="filter-pill is-active" data-riff-filter="ALL">ALL</button>
+          <button type="button" class="filter-pill" data-riff-filter="ELLEGARDEN">ELLEGARDEN</button>
+          <button type="button" class="filter-pill" data-riff-filter="NCIS">NCIS</button>
+          <button type="button" class="filter-pill" data-riff-filter="ソロ・その他">ソロ・その他</button>
+        </div>
+        <div class="search-input-wrap">
+          <input
+            type="search"
+            class="input-field"
+            id="riff-search-input"
+            placeholder="曲名・秒数・#爆音リフ などのタグ検索..."
+            aria-label="推しリフをキーワード・タグ検索"
+          />
+        </div>
+      </div>
+
+      <div class="cards-grid" id="riff-list"></div>
+    </section>
+
+    <!-- 4. GEAR -->
+    <section class="tab-panel" id="panel-gear" aria-labelledby="desk-tab-gear">
+      <div class="section-heading-row">
+        <div>
+          <span class="section-kicker">GUITARS, AMPS &amp; PEDALBOARD</span>
+          <h2 class="section-title"><span class="diamond-mark">◇</span> GEAR（機材メモ）</h2>
+        </div>
+        <button type="button" class="btn btn-primary" id="btn-add-gear">＋ 機材メモを追加</button>
+      </div>
+
+      <div class="filter-bar">
+        <div class="pill-group" role="group" aria-label="機材カテゴリ絞り込み">
+          <button type="button" class="filter-pill is-active" data-gear-filter="ALL">ALL</button>
+          <button type="button" class="filter-pill" data-gear-filter="ギター">ギター</button>
+          <button type="button" class="filter-pill" data-gear-filter="アンプ">アンプ</button>
+          <button type="button" class="filter-pill" data-gear-filter="エフェクター">エフェクター</button>
+          <button type="button" class="filter-pill" data-gear-filter="その他">その他</button>
+        </div>
+        <div class="search-input-wrap">
+          <input
+            type="search"
+            class="input-field"
+            id="gear-search-input"
+            placeholder="ES-355・アンプ・エフェクター名で検索..."
+            aria-label="機材メモを検索"
+          />
+        </div>
+      </div>
+
+      <div class="cards-grid" id="gear-list"></div>
+    </section>
+  </main>
+
+  <!-- Mobile Bottom Tab Bar -->
+  <nav class="mobile-tabbar" aria-label="メインナビゲーション（スマホ下部タブ）">
+    <button type="button" class="mobile-tab-btn is-active" data-tab-target="home" id="mob-tab-home">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="12,3 21,12 12,21 3,12" /></svg>
+      <span>HOME</span>
+    </button>
+    <button type="button" class="mobile-tab-btn" data-tab-target="livelog" id="mob-tab-livelog">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="15" rx="2" /><line x1="8" y1="3" x2="8" y2="7" /><line x1="16" y1="3" x2="16" y2="7" /><line x1="3" y1="10" x2="21" y2="10" /></svg>
+      <span>LIVE LOG</span>
+    </button>
+    <button type="button" class="mobile-tab-btn" data-tab-target="riff" id="mob-tab-riff">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l12-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="18" cy="16" r="3" /></svg>
+      <span>RIFF</span>
+    </button>
+    <button type="button" class="mobile-tab-btn" data-tab-target="gear" id="mob-tab-gear">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2" /><circle cx="9" cy="12" r="2.2" /><circle cx="15" cy="12" r="2.2" /><line x1="4" y1="8" x2="20" y2="8" /></svg>
+      <span>GEAR</span>
+    </button>
+  </nav>
+
+  <!-- Shared Modal Dialog -->
+  <div class="modal-backdrop" id="editor-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title-text">
+    <div class="modal-panel">
+      <div class="modal-header">
+        <h2 class="modal-title"><span class="diamond-mark">◇</span> <span id="modal-title-text">編集</span></h2>
+        <button type="button" class="btn btn-ghost" id="modal-close-btn" aria-label="閉じる">✕</button>
+      </div>
+      <form id="editor-form">
+        <div id="modal-form-fields"></div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" id="modal-cancel-btn">キャンセル</button>
+          <button type="submit" class="btn btn-primary" id="modal-save-btn">◇ 保存する</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div class="toast-msg" id="app-toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      const STORAGE_KEY = "ubukata_archive_state_v1";
+
+      function formatFutureDate(daysFromNow) {
+        const d = new Date();
+        d.setHours(12, 0, 0, 0);
+        d.setDate(d.getDate() + daysFromNow);
+        const yyyy = d.getFullYear();
+        const mm = String(d.getMonth() + 1).padStart(2, "0");
+        const dd = String(d.getDate()).padStart(2, "0");
+        return `${yyyy}-${mm}-${dd}`;
+      }
+
+      function createSampleData() {
+        return {
+          version: 1,
+          nextLive: {
+            title: "Nothing's Carved In Stone \"Hand In Hand Tour\"",
+            project: "NCIS",
+            date: formatFutureDate(26),
+            venue: "Zepp DiverCity (TOKYO)",
+            position: "上手（ウブ側・前方ブロック予定）",
+            note: "ES-355 EbonyとStratocasterの持ち替え、ボードの空間系セッティングに注目"
+          },
+          lives: [
+            {
+              id: "live-sample-1",
+              title: "ELLEGARDEN \"Get it Get it Go! SUMMER PARTY\"",
+              project: "ELLEGARDEN",
+              date: "2023-08-17",
+              venue: "ZOZOマリンスタジアム",
+              position: "上手",
+              guitars: "Gibson Custom Shop Shinichi Ubukata ES-355 (Vintage Ebony / Cherry)",
+              setlist: "Breathing\nSpace Sonic\nSupernova\nチーズケーキ・ファクトリー\nMountain Top\nFire Cracker\nSalamander\nジターバグ\n虹\nMake A Wish\nStrawberry Margarita",
+              memo: "野外スタジアムに響き渡るウブさんのES-355の壁のようなクランチ〜ドライブ音が圧巻。上手側から見るダイヤモンドFホールとビグスビーのシルエットが最高にクールだった。Make A Wishの大合唱は一生忘れない。"
+            },
+            {
+              id: "live-sample-2",
+              title: "Nothing's Carved In Stone 15th Anniversary Live at 武道館",
+              project: "NCIS",
+              date: "2024-02-24",
+              venue: "日本武道館",
+              position: "中央",
+              guitars: "Gibson Shinichi Ubukata ES-355 Ebony / Fender Custom Shop Stratocaster / Telecaster",
+              setlist: "Spirit Inspiration\nIsolation\nOut of Control\nNovember 15th\nPride\nLike a Shooting Star\nきらめきの花\nAround the Clock",
+              memo: "4人のアンサンブルの解像度が凄まじい一夜。Spirit Inspirationのタッピングから始まる緊張感、November 15thのエモーショナルなアルペジオとクランチの粒立ちに鳥肌が止まらなかった。"
+            },
+            {
+              id: "live-sample-3",
+              title: "ELLEGARDEN \"The End of Yesterday Tour\"",
+              project: "ELLEGARDEN",
+              date: "2023-05-18",
+              venue: "Zepp Nagoya",
+              position: "上手",
+              guitars: "Gibson Shinichi Ubukata ES-355 Vintage Ebony",
+              setlist: "Mountain Top\nSupernova\n風の日\nMissing\nSalamander\nRed Hot\nMake A Wish",
+              memo: "ライブハウスの至近距離で浴びるアンプ直系の生音と箱鳴り感。Salamanderのイントロを弾いた瞬間、フロアの空気が一変した。"
+            }
+          ],
+          riffs: [
+            {
+              id: "riff-sample-1",
+              songTitle: "Salamander",
+              project: "ELLEGARDEN",
+              timestamp: "0:00 イントロ / 2:12 ブリッジ〜ラスサビ",
+              comment: "1音鳴った瞬間にフロアのボルテージが最高潮に達する代名詞的ヘヴィリフ。セミアコならではの太いローミッドと鋭いアタックの同居が唯一無二。",
+              tags: ["#爆音リフ", "#オクターブ奏法", "#ES-355", "#ライブ定番"]
+            },
+            {
+              id: "riff-sample-2",
+              songTitle: "Spirit Inspiration",
+              project: "NCIS",
+              timestamp: "0:00 タッピングイントロ / 2:05 間奏アンサンブル",
+              comment: "緻密なタッピング＆高速カッティングのコンビネーション。ひなっちのベースと寸分の狂いなく噛み合うスリリングなギターワークが堪能できる神曲。",
+              tags: ["#タッピング", "#カッティング", "#変幻アンサンブル"]
+            },
+            {
+              id: "riff-sample-3",
+              songTitle: "ジターバグ",
+              project: "ELLEGARDEN",
+              timestamp: "0:14 イントロリード / 2:08 ギターソロ",
+              comment: "疾走するビートの上を駆け抜けるオクターブ奏法のメロディラインと、歌心あふれるエモーショナルなギターソロ。何度聴いても胸が熱くなる。",
+              tags: ["#泣きメロ", "#オクターブ奏法", "#ギターソロ"]
+            },
+            {
+              id: "riff-sample-4",
+              songTitle: "Isolation",
+              project: "NCIS",
+              timestamp: "0:00 高速アルペジオ導入 / 1:02 サビ裏コードワーク",
+              comment: "NCIS初期からの象徴的ナンバー。硬質で立体的なクランチトーンによる高速アルペジオと、サビ裏で楽曲の景色を広げるテンションコードの響きが絶品。",
+              tags: ["#アルペジオ", "#クランチ", "#カッティング"]
+            }
+          ],
+          gears: [
+            {
+              id: "gear-sample-1",
+              name: "Gibson Custom Shop / Memphis Shinichi Ubukata ES-355 (Vintage Ebony)",
+              category: "ギター",
+              project: "ELLEGARDEN / NCIS 共通メイン",
+              notes: "ダイヤモンド型Fホール、ビグスビーB7、バリトンスイッチを備えたシグネチャーモデル。ブラックボディにニッケルハードウェアの無骨な佇まい。セミアコの豊かな箱鳴りとソリッドな歪みの芯を両立するウブさんの象徴。"
+            },
+            {
+              id: "gear-sample-2",
+              name: "VHT (Fryette) Pittbull Ultra-Lead",
+              category: "アンプ",
+              project: "ELLEGARDEN / NCIS",
+              notes: "長年ウブさんのドライブサウンドの核を担うハイゲイン・チューブアンプ。深く歪ませてもコードの分離感が一切潰れず、高速カッティングやオクターブ奏法の輪郭を鋭く押し出す。"
+            },
+            {
+              id: "gear-sample-3",
+              name: "Fender Custom Shop Stratocaster (Black / Rosewood)",
+              category: "ギター",
+              project: "NCIS / ソロ・客演",
+              notes: "NCISでの煌びやかなクリーントーンや鋭利なカッティング、繊細なダイナミクスが求められる楽曲で活躍。シングルコイルらしい鈴鳴りと抜けの良さが際立つ1本。"
+            },
+            {
+              id: "gear-sample-4",
+              name: "Strymon TimeLine & Mobius / オーバードライブ群",
+              category: "エフェクター",
+              project: "NCIS / ソロ・その他",
+              notes: "立体的な付点8分ディレイやモジュレーションで空間を支配するペダルボードの中核。曲ごとに緻密にプリセットが組まれ、アンサンブルに奥行きを与えている。"
+            }
+          ]
+        };
+      }
+
+      let state = loadState();
+      let ui = {
+        activeTab: "home",
+        todayRiffId: null,
+        liveFilterProject: "ALL",
+        liveSearch: "",
+        riffFilterProject: "ALL",
+        riffSearch: "",
+        gearFilterCategory: "ALL",
+        gearSearch: "",
+        modalMode: null,
+        editingId: null
+      };
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) {
+            const seed = createSampleData();
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(seed));
+            return seed;
+          }
+          const parsed = JSON.parse(raw);
+          if (!parsed || typeof parsed !== "object") {
+            return createSampleData();
+          }
+          return {
+            version: 1,
+            nextLive: parsed.nextLive || createSampleData().nextLive,
+            lives: Array.isArray(parsed.lives) ? parsed.lives : [],
+            riffs: Array.isArray(parsed.riffs) ? parsed.riffs : [],
+            gears: Array.isArray(parsed.gears) ? parsed.gears : []
+          };
+        } catch (e) {
+          return createSampleData();
+        }
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (e) {
+          showToast("保存容量の上限に達した可能性があります");
+        }
+      }
+
+      function uid(prefix) {
+        return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+      }
+
+      function escapeHtml(str) {
+        return String(str ?? "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#39;");
+      }
+
+      function normalizeTags(raw) {
+        if (Array.isArray(raw)) return raw;
+        return String(raw || "")
+          .split(/[\s,、]+/)
+          .map((t) => t.trim())
+          .filter(Boolean)
+          .map((t) => (t.startsWith("#") ? t : `#${t}`));
+      }
+
+      function pickRandomRiff(excludeCurrent) {
+        if (!state.riffs.length) {
+          ui.todayRiffId = null;
+          return null;
+        }
+        let pool = state.riffs;
+        if (excludeCurrent && state.riffs.length > 1) {
+          pool = state.riffs.filter((r) => r.id !== ui.todayRiffId);
+        }
+        const chosen = pool[Math.floor(Math.random() * pool.length)];
+        ui.todayRiffId = chosen.id;
+        return chosen;
+      }
+
+      function getTodayRiff() {
+        if (!state.riffs.length) return null;
+        const found = state.riffs.find((r) => r.id === ui.todayRiffId);
+        if (found) return found;
+        return pickRandomRiff(false);
+      }
+
+      function computeCountdown(dateStr) {
+        if (!dateStr) {
+          return { daysText: "--", unit: "DAYS", status: "日程未設定" };
+        }
+        const parts = dateStr.split("-").map(Number);
+        if (parts.length !== 3 || parts.some(isNaN)) {
+          return { daysText: "--", unit: "DAYS", status: "日程未設定" };
+        }
+        const target = new Date(parts[0], parts[1] - 1, parts[2], 0, 0, 0, 0);
+        const now = new Date();
+        const today = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
+        const diffDays = Math.round((target - today) / (1000 * 60 * 60 * 24));
+
+        if (diffDays > 0) {
+          return {
+            daysText: String(diffDays),
+            unit: diffDays === 1 ? "DAY LEFT" : "DAYS LEFT",
+            status: `開催まであと ${diffDays} 日`
+          };
+        }
+        if (diffDays === 0) {
+          return {
+            daysText: "D-DAY",
+            unit: "SHOW TIME",
+            status: "本日開催！最高の爆音を浴びよう"
+          };
+        }
+        const elapsed = Math.abs(diffDays);
+        return {
+          daysText: `+${elapsed}`,
+          unit: "DAYS AGO",
+          status: `開催から ${elapsed} 日経過（LIVE LOGへ記録可能）`
+        };
+      }
+
+      function switchTab(tabName) {
+        ui.activeTab = tabName;
+        document.querySelectorAll("[data-tab-target]").forEach((btn) => {
+          const active = btn.getAttribute("data-tab-target") === tabName;
+          btn.classList.toggle("is-active", active);
+          btn.setAttribute("aria-selected", active ? "true" : "false");
+        });
+        document.querySelectorAll(".tab-panel").forEach((panel) => {
+          panel.classList.toggle("is-active", panel.id === `panel-${tabName}`);
+        });
+        renderAll();
+      }
+
+      function renderHome() {
+        const nl = state.nextLive || {};
+        const cd = computeCountdown(nl.date);
+
+        const heroEl = document.getElementById("home-countdown-card");
+        if (heroEl) {
+          heroEl.innerHTML = `
+            <div class="countdown-layout">
+              <div>
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                  <span class="card-corner-label"><i class="diamond-mark">◇</i> NEXT GIG MISSION</span>
+                  ${nl.project ? `<span class="project-badge" data-project="${escapeHtml(nl.project)}">${escapeHtml(nl.project)}</span>` : ""}
+                </div>
+                <h2 class="next-live-title">${escapeHtml(nl.title || "次の参戦予定を設定してください")}</h2>
+                <div class="next-live-meta">
+                  <span class="meta-item"><span class="meta-key">DATE</span> ${escapeHtml(nl.date || "未定")}</span>
+                  <span class="meta-item"><span class="meta-key">VENUE</span> ${escapeHtml(nl.venue || "未定")}</span>
+                  ${nl.position ? `<span class="meta-item"><span class="meta-key">POS</span> ${escapeHtml(nl.position)}</span>` : ""}
+                </div>
+                ${nl.note ? `<p style="margin:10px 0 0;font-size:13px;color:var(--text-muted);">${escapeHtml(nl.note)}</p>` : ""}
+                <div style="margin-top:14px;display:flex;flex-wrap:wrap;gap:8px;">
+                  <button type="button" class="btn btn-ghost" id="btn-edit-next-live">◇ 予定を編集</button>
+                  <button type="button" class="btn btn-ghost" id="btn-convert-next-live">参戦記録に追加</button>
+                </div>
+              </div>
+              <div class="countdown-box">
+                <div class="card-corner-label" style="justify-content:center;margin-bottom:6px;">COUNTDOWN</div>
+                <div class="countdown-number-row">
+                  <span class="countdown-days">${escapeHtml(cd.daysText)}</span>
+                  <span class="countdown-unit">${escapeHtml(cd.unit)}</span>
+                </div>
+                <div class="countdown-status">${escapeHtml(cd.status)}</div>
+              </div>
+            </div>
+          `;
+
+          document.getElementById("btn-edit-next-live").addEventListener("click", () => openModal("nextLive"));
+          document.getElementById("btn-convert-next-live").addEventListener("click", () => {
+            openModal("live", null, {
+              title: nl.title || "",
+              project: nl.project || "ELLEGARDEN",
+              date: nl.date || "",
+              venue: nl.venue || "",
+              position: nl.position || "上手",
+              guitars: "",
+              setlist: "",
+              memo: nl.note || ""
+            });
+          });
+        }
+
+        const elleLives = state.lives.filter((l) => l.project === "ELLEGARDEN").length;
+        const ncisLives = state.lives.filter((l) => l.project === "NCIS").length;
+        const soloLives = state.lives.filter((l) => l.project === "ソロ・その他").length;
+
+        const elleRiffs = state.riffs.filter((r) => r.project === "ELLEGARDEN").length;
+        const ncisRiffs = state.riffs.filter((r) => r.project === "NCIS").length;
+
+        const guitarCount = state.gears.filter((g) => g.category === "ギター").length;
+
+        const statsEl = document.getElementById("home-stats-grid");
+        if (statsEl) {
+          statsEl.innerHTML = `
+            <button type="button" class="stat-card" data-jump-tab="livelog" id="stat-jump-livelog">
+              <div class="stat-label"><span>LIVE LOG</span><i class="diamond-mark">◇</i></div>
+              <div class="stat-value">${state.lives.length}</div>
+              <div class="stat-sub">ELLE ${elleLives} / NCIS ${ncisLives}${soloLives ? ` / 他 ${soloLives}` : ""}</div>
+            </button>
+            <button type="button" class="stat-card" data-jump-tab="riff" id="stat-jump-riff">
+              <div class="stat-label"><span>RIFF &amp; SONG</span><i class="diamond-mark">◇</i></div>
+              <div class="stat-value">${state.riffs.length}</div>
+              <div class="stat-sub">ELLE ${elleRiffs} / NCIS ${ncisRiffs}</div>
+            </button>
+            <button type="button" class="stat-card" data-jump-tab="gear" id="stat-jump-gear">
+              <div class="stat-label"><span>GEAR MEMO</span><i class="diamond-mark">◇</i></div>
+              <div class="stat-value">${state.gears.length}</div>
+              <div class="stat-sub">GUITAR ${guitarCount} / TOTAL ${state.gears.length}</div>
+            </button>
+          `;
+          statsEl.querySelectorAll("[data-jump-tab]").forEach((card) => {
+            card.addEventListener("click", () => switchTab(card.getAttribute("data-jump-tab")));
+          });
+        }
+
+        const riff = getTodayRiff();
+        const spotlightEl = document.getElementById("home-today-riff");
+        if (spotlightEl) {
+          if (!riff) {
+            spotlightEl.innerHTML = `
+              <div class="empty-state">
+                <p style="margin:0 0 12px;">推し曲・神リフがまだ登録されていません。</p>
+                <button type="button" class="btn btn-primary" id="btn-home-add-riff">＋ 最初の推しリフを登録</button>
+              </div>
+            `;
+            document.getElementById("btn-home-add-riff").addEventListener("click", () => {
+              switchTab("riff");
+              openModal("riff");
+            });
+          } else {
+            spotlightEl.innerHTML = `
+              <div class="riff-spotlight-header">
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                  <span class="project-badge" data-project="${escapeHtml(riff.project)}">${escapeHtml(riff.project)}</span>
+                  <span class="riff-time-badge">◇ ${escapeHtml(riff.timestamp || "必聴ポイント")}</span>
+                </div>
+                <button type="button" class="btn btn-ghost" id="btn-shuffle-riff" title="ランダムで別の推しリフを表示">↻ シャッフル</button>
+              </div>
+              <h3 class="record-title" style="font-size:20px;">${escapeHtml(riff.songTitle)}</h3>
+              <p class="record-note">${escapeHtml(riff.comment)}</p>
+              ${
+                riff.tags && riff.tags.length
+                  ? `<div class="hash-tag-list">${riff.tags
+                      .map(
+                        (tag) =>
+                          `<button type="button" class="hash-tag" data-home-tag="${escapeHtml(tag)}">${escapeHtml(tag)}</button>`
+                      )
+                      .join("")}</div>`
+                  : ""
+              }
+            `;
+            document.getElementById("btn-shuffle-riff").addEventListener("click", () => {
+              pickRandomRiff(true);
+              renderHome();
+            });
+            spotlightEl.querySelectorAll("[data-home-tag]").forEach((btn) => {
+              btn.addEventListener("click", () => {
+                ui.riffFilterProject = "ALL";
+                ui.riffSearch = btn.getAttribute("data-home-tag");
+                const input = document.getElementById("riff-search-input");
+                if (input) input.value = ui.riffSearch;
+                switchTab("riff");
+              });
+            });
+          }
+        }
+      }
+
+      function renderLiveLog() {
+        const listEl = document.getElementById("livelog-list");
+        if (!listEl) return;
+
+        document.querySelectorAll("[data-live-filter]").forEach((btn) => {
+          btn.classList.toggle("is-active", btn.getAttribute("data-live-filter") === ui.liveFilterProject);
+        });
+
+        const q = ui.liveSearch.trim().toLowerCase();
+        const filtered = [...state.lives]
+          .sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")))
+          .filter((item) => {
+            if (ui.liveFilterProject !== "ALL" && item.project !== ui.liveFilterProject) return false;
+            if (!q) return true;
+            const hay = [item.title, item.project, item.date, item.venue, item.position, item.guitars, item.setlist, item.memo]
+              .join(" ")
+              .toLowerCase();
+            return hay.includes(q);
+          });
+
+        if (!filtered.length) {
+          listEl.innerHTML = `
+            <div class="empty-state">
+              <p style="margin:0 0 10px;">条件に一致する参戦記録がありません。</p>
+              <button type="button" class="btn btn-primary" id="btn-empty-add-live">＋ 参戦記録を追加</button>
+            </div>
+          `;
+          document.getElementById("btn-empty-add-live").addEventListener("click", () => openModal("live"));
+          return;
+        }
+
+        listEl.innerHTML = filtered
+          .map((item) => {
+            const tracks = String(item.setlist || "")
+              .split(/\r?\n/)
+              .map((s) => s.trim())
+              .filter(Boolean);
+            return `
+              <article class="tactical-card">
+                <div class="record-top">
+                  <div>
+                    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                      <span class="project-badge" data-project="${escapeHtml(item.project)}">${escapeHtml(item.project)}</span>
+                      <span style="font-family:var(--font-mono);font-size:12px;color:var(--accent-gold);">${escapeHtml(item.date || "日付未設定")}</span>
+                    </div>
+                    <h3 class="record-title">${escapeHtml(item.title)}</h3>
+                  </div>
+                  <div class="card-actions">
+                    <button type="button" class="btn btn-ghost" data-edit-live="${escapeHtml(item.id)}">編集</button>
+                    <button type="button" class="btn btn-danger" data-delete-live="${escapeHtml(item.id)}">削除</button>
+                  </div>
+                </div>
+
+                <div class="meta-row">
+                  <span class="meta-item"><span class="meta-key">VENUE</span> ${escapeHtml(item.venue || "-")}</span>
+                  <span class="meta-item"><span class="meta-key">POS</span> ${escapeHtml(item.position || "-")}</span>
+                  ${
+                    item.guitars
+                      ? `<span class="meta-item"><span class="meta-key">GUITAR</span> ${escapeHtml(item.guitars)}</span>`
+                      : ""
+                  }
+                </div>
+
+                ${item.memo ? `<p class="record-note">${escapeHtml(item.memo)}</p>` : ""}
+
+                ${
+                  tracks.length
+                    ? `<details class="setlist-details">
+                        <summary>◇ SETLIST (${tracks.length} TRACKS)</summary>
+                        <ol class="setlist-ol">
+                          ${tracks.map((t) => `<li>${escapeHtml(t)}</li>`).join("")}
+                        </ol>
+                      </details>`
+                    : ""
+                }
+              </article>
+            `;
+          })
+          .join("");
+
+        listEl.querySelectorAll("[data-edit-live]").forEach((btn) => {
+          btn.addEventListener("click", () => openModal("live", btn.getAttribute("data-edit-live")));
+        });
+        listEl.querySelectorAll("[data-delete-live]").forEach((btn) => {
+          btn.addEventListener("click", () => deleteItem("lives", btn.getAttribute("data-delete-live"), "参戦記録を削除しました"));
+        });
+      }
+
+      function renderRiffs() {
+        const listEl = document.getElementById("riff-list");
+        if (!listEl) return;
+
+        document.querySelectorAll("[data-riff-filter]").forEach((btn) => {
+          btn.classList.toggle("is-active", btn.getAttribute("data-riff-filter") === ui.riffFilterProject);
+        });
+
+        const q = ui.riffSearch.trim().toLowerCase();
+        const filtered = state.riffs.filter((item) => {
+          if (ui.riffFilterProject !== "ALL" && item.project !== ui.riffFilterProject) return false;
+          if (!q) return true;
+          const hay = [item.songTitle, item.project, item.timestamp, item.comment, ...(item.tags || [])]
+            .join(" ")
+            .toLowerCase();
+          return hay.includes(q);
+        });
+
+        if (!filtered.length) {
+          listEl.innerHTML = `
+            <div class="empty-state" style="grid-column: 1 / -1;">
+              <p style="margin:0 0 10px;">該当する推し曲・神リフが見つかりません。</p>
+              <button type="button" class="btn btn-primary" id="btn-empty-add-riff">＋ 推しリフを登録</button>
+            </div>
+          `;
+          document.getElementById("btn-empty-add-riff").addEventListener("click", () => openModal("riff"));
+          return;
+        }
+
+        listEl.innerHTML = filtered
+          .map(
+            (item) => `
+            <article class="tactical-card">
+              <div class="record-top">
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                  <span class="project-badge" data-project="${escapeHtml(item.project)}">${escapeHtml(item.project)}</span>
+                  ${item.timestamp ? `<span class="riff-time-badge">◇ ${escapeHtml(item.timestamp)}</span>` : ""}
+                </div>
+                <div class="card-actions">
+                  <button type="button" class="btn btn-ghost" data-edit-riff="${escapeHtml(item.id)}">編集</button>
+                  <button type="button" class="btn btn-danger" data-delete-riff="${escapeHtml(item.id)}">削除</button>
+                </div>
+              </div>
+              <h3 class="record-title">${escapeHtml(item.songTitle)}</h3>
+              <p class="record-note">${escapeHtml(item.comment)}</p>
+              ${
+                item.tags && item.tags.length
+                  ? `<div class="hash-tag-list">${item.tags
+                      .map(
+                        (tag) =>
+                          `<button type="button" class="hash-tag" data-filter-tag="${escapeHtml(tag)}">${escapeHtml(tag)}</button>`
+                      )
+                      .join("")}</div>`
+                  : ""
+              }
+            </article>
+          `
+          )
+          .join("");
+
+        listEl.querySelectorAll("[data-edit-riff]").forEach((btn) => {
+          btn.addEventListener("click", () => openModal("riff", btn.getAttribute("data-edit-riff")));
+        });
+        listEl.querySelectorAll("[data-delete-riff]").forEach((btn) => {
+          btn.addEventListener("click", () => deleteItem("riffs", btn.getAttribute("data-delete-riff"), "推しリフを削除しました"));
+        });
+        listEl.querySelectorAll("[data-filter-tag]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const tag = btn.getAttribute("data-filter-tag");
+            ui.riffSearch = ui.riffSearch === tag ? "" : tag;
+            const input = document.getElementById("riff-search-input");
+            if (input) input.value = ui.riffSearch;
+            renderRiffs();
+          });
+        });
+      }
+
+      function renderGears() {
+        const listEl = document.getElementById("gear-list");
+        if (!listEl) return;
+
+        document.querySelectorAll("[data-gear-filter]").forEach((btn) => {
+          btn.classList.toggle("is-active", btn.getAttribute("data-gear-filter") === ui.gearFilterCategory);
+        });
+
+        const q = ui.gearSearch.trim().toLowerCase();
+        const filtered = state.gears.filter((item) => {
+          if (ui.gearFilterCategory !== "ALL" && item.category !== ui.gearFilterCategory) return false;
+          if (!q) return true;
+          const hay = [item.name, item.category, item.project, item.notes].join(" ").toLowerCase();
+          return hay.includes(q);
+        });
+
+        if (!filtered.length) {
+          listEl.innerHTML = `
+            <div class="empty-state" style="grid-column: 1 / -1;">
+              <p style="margin:0 0 10px;">該当する機材メモがありません。</p>
+              <button type="button" class="btn btn-primary" id="btn-empty-add-gear">＋ 機材メモを追加</button>
+            </div>
+          `;
+          document.getElementById("btn-empty-add-gear").addEventListener("click", () => openModal("gear"));
+          return;
+        }
+
+        listEl.innerHTML = filtered
+          .map(
+            (item) => `
+            <article class="tactical-card">
+              <div class="record-top">
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                  <span class="gear-cat-badge">◇ ${escapeHtml(item.category)}</span>
+                  ${
+                    item.project
+                      ? `<span style="font-family:var(--font-mono);font-size:11px;color:var(--accent-gold);">${escapeHtml(item.project)}</span>`
+                      : ""
+                  }
+                </div>
+                <div class="card-actions">
+                  <button type="button" class="btn btn-ghost" data-edit-gear="${escapeHtml(item.id)}">編集</button>
+                  <button type="button" class="btn btn-danger" data-delete-gear="${escapeHtml(item.id)}">削除</button>
+                </div>
+              </div>
+              <h3 class="record-title">${escapeHtml(item.name)}</h3>
+              <p class="record-note">${escapeHtml(item.notes)}</p>
+            </article>
+          `
+          )
+          .join("");
+
+        listEl.querySelectorAll("[data-edit-gear]").forEach((btn) => {
+          btn.addEventListener("click", () => openModal("gear", btn.getAttribute("data-edit-gear")));
+        });
+        listEl.querySelectorAll("[data-delete-gear]").forEach((btn) => {
+          btn.addEventListener("click", () => deleteItem("gears", btn.getAttribute("data-delete-gear"), "機材メモを削除しました"));
+        });
+      }
+
+      function renderAll() {
+        renderHome();
+        renderLiveLog();
+        renderRiffs();
+        renderGears();
+      }
+
+      let pendingConfirmAction = null;
+
+      function openConfirmModal(title, message, confirmLabel, onConfirm) {
+        ui.modalMode = "confirm";
+        ui.editingId = null;
+        pendingConfirmAction = onConfirm;
+
+        const backdrop = document.getElementById("editor-modal");
+        const titleEl = document.getElementById("modal-title-text");
+        const bodyEl = document.getElementById("modal-form-fields");
+        const saveBtn = document.getElementById("modal-save-btn");
+
+        titleEl.textContent = title;
+        bodyEl.innerHTML = `<p style="margin:4px 0 8px;font-size:14px;color:var(--text-main);line-height:1.65;">${escapeHtml(message)}</p>`;
+        if (saveBtn) {
+          saveBtn.textContent = confirmLabel || "実行する";
+        }
+        backdrop.classList.add("is-open");
+      }
+
+      function deleteItem(collectionName, id, toastText) {
+        openConfirmModal("削除の確認", "この記録を削除してもよろしいですか？この操作は元に戻せません。", "削除する", () => {
+          state[collectionName] = state[collectionName].filter((item) => item.id !== id);
+          saveState();
+          renderAll();
+          showToast(toastText);
+        });
+      }
+
+      function openModal(mode, id = null, prefill = null) {
+        ui.modalMode = mode;
+        ui.editingId = id;
+        pendingConfirmAction = null;
+
+        const backdrop = document.getElementById("editor-modal");
+        const titleEl = document.getElementById("modal-title-text");
+        const bodyEl = document.getElementById("modal-form-fields");
+        const saveBtn = document.getElementById("modal-save-btn");
+        if (saveBtn) {
+          saveBtn.textContent = "◇ 保存する";
+        }
+
+        if (mode === "nextLive") {
+          const nl = state.nextLive || {};
+          titleEl.textContent = "次の参戦予定ライブを編集";
+          bodyEl.innerHTML = `
+            <div class="form-grid">
+              <div>
+                <label class="form-label" for="f-nl-title">ライブ・ツアー名<span class="req">*</span></label>
+                <input class="input-field" id="f-nl-title" type="text" required value="${escapeHtml(nl.title || "")}" placeholder="例：ELLEGARDEN TOUR 2027" />
+              </div>
+              <div class="form-row-2">
+                <div>
+                  <label class="form-label" for="f-nl-project">名義タグ</label>
+                  <select class="select-field" id="f-nl-project">
+                    ${renderOptions(["ELLEGARDEN", "NCIS", "ソロ・その他"], nl.project || "ELLEGARDEN")}
+                  </select>
+                </div>
+                <div>
+                  <label class="form-label" for="f-nl-date">開催日<span class="req">*</span></label>
+                  <input class="input-field" id="f-nl-date" type="date" required value="${escapeHtml(nl.date || "")}" />
+                </div>
+              </div>
+              <div class="form-row-2">
+                <div>
+                  <label class="form-label" for="f-nl-venue">会場</label>
+                  <input class="input-field" id="f-nl-venue" type="text" value="${escapeHtml(nl.venue || "")}" placeholder="例：日本武道館 / Zepp Haneda" />
+                </div>
+                <div>
+                  <label class="form-label" for="f-nl-pos">予定立ち位置・席種</label>
+                  <input class="input-field" id="f-nl-pos" type="text" value="${escapeHtml(nl.position || "")}" placeholder="例：上手（ウブ側） / アリーナ" />
+                </div>
+              </div>
+              <div>
+                <label class="form-label" for="f-nl-note">注目ポイント・メモ</label>
+                <input class="input-field" id="f-nl-note" type="text" value="${escapeHtml(nl.note || "")}" placeholder="例：新曲のリフとメインES-355のトーンに注目" />
+              </div>
+            </div>
+          `;
+        } else if (mode === "live") {
+          const existing = id ? state.lives.find((x) => x.id === id) : prefill || {};
+          titleEl.textContent = id ? "参戦記録を編集" : "新規参戦記録を追加";
+          bodyEl.innerHTML = `
+            <div class="form-grid">
+              <div>
+                <label class="form-label" for="f-live-title">ライブ名<span class="req">*</span></label>
+                <input class="input-field" id="f-live-title" type="text" required value="${escapeHtml(existing?.title || "")}" placeholder="例：Nothing's Carved In Stone Live at 武道館" />
+              </div>
+              <div class="form-row-2">
+                <div>
+                  <label class="form-label" for="f-live-project">名義タグ</label>
+                  <select class="select-field" id="f-live-project">
+                    ${renderOptions(["ELLEGARDEN", "NCIS", "ソロ・その他"], existing?.project || "ELLEGARDEN")}
+                  </select>
+                </div>
+                <div>
+                  <label class="form-label" for="f-live-date">日付<span class="req">*</span></label>
+                  <input class="input-field" id="f-live-date" type="date" required value="${escapeHtml(existing?.date || "")}" />
+                </div>
+              </div>
+              <div class="form-row-2">
+                <div>
+                  <label class="form-label" for="f-live-venue">会場</label>
+                  <input class="input-field" id="f-live-venue" type="text" value="${escapeHtml(existing?.venue || "")}" placeholder="例：ZOZOマリンスタジアム" />
+                </div>
+                <div>
+                  <label class="form-label" for="f-live-pos">立ち位置（選択または自由入力）</label>
+                  <input class="input-field" id="f-live-pos" list="pos-presets" type="text" value="${escapeHtml(existing?.position || "上手")}" placeholder="上手 / 中央 / 下手 / 配信 など" />
+                  <datalist id="pos-presets">
+                    <option value="上手"></option>
+                    <option value="中央"></option>
+                    <option value="下手"></option>
+                    <option value="2階・スタンド"></option>
+                    <option value="配信"></option>
+                  </datalist>
+                </div>
+              </div>
+              <div>
+                <label class="form-label" for="f-live-guitars">当日見た使用ギター</label>
+                <input class="input-field" id="f-live-guitars" type="text" value="${escapeHtml(existing?.guitars || "")}" placeholder="例：Gibson Shinichi Ubukata ES-355 Ebony / Fender Stratocaster" />
+              </div>
+              <div>
+                <label class="form-label" for="f-live-setlist">セットリスト（改行区切り）</label>
+                <textarea class="textarea-field" id="f-live-setlist" placeholder="1曲ごとに改行して入力&#10;Salamander&#10;ジターバグ&#10;Make A Wish">${escapeHtml(existing?.setlist || "")}</textarea>
+              </div>
+              <div>
+                <label class="form-label" for="f-live-memo">感想メモ</label>
+                <textarea class="textarea-field" id="f-live-memo" placeholder="出音の迫力、MC、ギター持ち替えのタイミングなど">${escapeHtml(existing?.memo || "")}</textarea>
+              </div>
+            </div>
+          `;
+        } else if (mode === "riff") {
+          const existing = id ? state.riffs.find((x) => x.id === id) : {};
+          titleEl.textContent = id ? "推し曲・神リフを編集" : "推し曲・神リフを登録";
+          bodyEl.innerHTML = `
+            <div class="form-grid">
+              <div class="form-row-2">
+                <div>
+                  <label class="form-label" for="f-riff-song">曲名<span class="req">*</span></label>
+                  <input class="input-field" id="f-riff-song" type="text" required value="${escapeHtml(existing?.songTitle || "")}" placeholder="例：Salamander / Spirit Inspiration" />
+                </div>
+                <div>
+                  <label class="form-label" for="f-riff-project">名義タグ</label>
+                  <select class="select-field" id="f-riff-project">
+                    ${renderOptions(["ELLEGARDEN", "NCIS", "ソロ・その他"], existing?.project || "ELLEGARDEN")}
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label class="form-label" for="f-riff-time">推しポイントの秒数・セクション</label>
+                <input class="input-field" id="f-riff-time" type="text" value="${escapeHtml(existing?.timestamp || "")}" placeholder="例：0:00 イントロ / 2:30 ギターソロ" />
+              </div>
+              <div>
+                <label class="form-label" for="f-riff-comment">コメント・聴きどころ<span class="req">*</span></label>
+                <textarea class="textarea-field" id="f-riff-comment" required placeholder="フレーズの好きな理由、ピッキングのニュアンス、音作りの推しポイントなど">${escapeHtml(existing?.comment || "")}</textarea>
+              </div>
+              <div>
+                <label class="form-label" for="f-riff-tags">独自タグ（スペースまたはカンマ区切り）</label>
+                <input class="input-field" id="f-riff-tags" type="text" value="${escapeHtml((existing?.tags || []).join(" "))}" placeholder="例：#爆音リフ #泣きメロ #カッティング #オクターブ奏法" />
+              </div>
+            </div>
+          `;
+        } else if (mode === "gear") {
+          const existing = id ? state.gears.find((x) => x.id === id) : {};
+          titleEl.textContent = id ? "機材メモを編集" : "機材メモを追加";
+          bodyEl.innerHTML = `
+            <div class="form-grid">
+              <div>
+                <label class="form-label" for="f-gear-name">機材名<span class="req">*</span></label>
+                <input class="input-field" id="f-gear-name" type="text" required value="${escapeHtml(existing?.name || "")}" placeholder="例：Gibson Custom Shop Shinichi Ubukata ES-355" />
+              </div>
+              <div class="form-row-2">
+                <div>
+                  <label class="form-label" for="f-gear-cat">カテゴリ</label>
+                  <select class="select-field" id="f-gear-cat">
+                    ${renderOptions(["ギター", "アンプ", "エフェクター", "その他"], existing?.category || "ギター")}
+                  </select>
+                </div>
+                <div>
+                  <label class="form-label" for="f-gear-proj">主な使用名義・時期</label>
+                  <input class="input-field" id="f-gear-proj" type="text" value="${escapeHtml(existing?.project || "")}" placeholder="例：ELLEGARDEN / NCIS メイン" />
+                </div>
+              </div>
+              <div>
+                <label class="form-label" for="f-gear-notes">特徴・音の感想メモ<span class="req">*</span></label>
+                <textarea class="textarea-field" id="f-gear-notes" required placeholder="ルックス、スペック、ライブや音源で聴いたトーンの印象など">${escapeHtml(existing?.notes || "")}</textarea>
+              </div>
+            </div>
+          `;
+        } else if (mode === "jsonText") {
+          titleEl.textContent = "JSONバックアップ表示・貼り付け復元";
+          if (saveBtn) saveBtn.textContent = "◇ このJSONを読み込む";
+          bodyEl.innerHTML = `
+            <div class="form-grid">
+              <div>
+                <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
+                  <label class="form-label" for="f-json-raw" style="margin:0;">バックアップJSONデータ</label>
+                  <button type="button" class="btn btn-ghost" id="btn-copy-json-raw">クリップボードにコピー</button>
+                </div>
+                <textarea class="textarea-field" id="f-json-raw" style="min-height:220px;font-family:var(--font-mono);font-size:12px;">${escapeHtml(JSON.stringify(state, null, 2))}</textarea>
+              </div>
+            </div>
+          `;
+          setTimeout(() => {
+            document.getElementById("btn-copy-json-raw")?.addEventListener("click", async () => {
+              const val = document.getElementById("f-json-raw")?.value || "";
+              try {
+                await navigator.clipboard.writeText(val);
+                showToast("JSONをクリップボードにコピーしました");
+              } catch (e) {
+                document.getElementById("f-json-raw")?.select();
+                showToast("テキストを選択しました。コピーしてください");
+              }
+            });
+          }, 0);
+        }
+
+        backdrop.classList.add("is-open");
+      }
+
+      function renderOptions(list, selected) {
+        const hasSelected = list.includes(selected);
+        const items = hasSelected || !selected ? list : [selected, ...list];
+        return items
+          .map(
+            (opt) =>
+              `<option value="${escapeHtml(opt)}" ${opt === selected ? "selected" : ""}>${escapeHtml(opt)}</option>`
+          )
+          .join("");
+      }
+
+      function closeModal() {
+        document.getElementById("editor-modal").classList.remove("is-open");
+        ui.modalMode = null;
+        ui.editingId = null;
+        pendingConfirmAction = null;
+      }
+
+      function applyImportedObject(parsed) {
+        if (!parsed || typeof parsed !== "object" || (!Array.isArray(parsed.lives) && !Array.isArray(parsed.riffs) && !Array.isArray(parsed.gears))) {
+          showToast("無効なバックアップJSON形式です");
+          return false;
+        }
+        state = {
+          version: 1,
+          nextLive: parsed.nextLive || state.nextLive,
+          lives: Array.isArray(parsed.lives) ? parsed.lives : [],
+          riffs: Array.isArray(parsed.riffs) ? parsed.riffs : [],
+          gears: Array.isArray(parsed.gears) ? parsed.gears : []
+        };
+        ui.todayRiffId = null;
+        saveState();
+        renderAll();
+        showToast("バックアップJSONを読み込みました");
+        return true;
+      }
+
+      function handleFormSubmit(e) {
+        e.preventDefault();
+        const mode = ui.modalMode;
+        const id = ui.editingId;
+
+        if (mode === "confirm") {
+          const fn = pendingConfirmAction;
+          closeModal();
+          if (typeof fn === "function") fn();
+          return;
+        }
+
+        if (mode === "jsonText") {
+          try {
+            const raw = document.getElementById("f-json-raw").value;
+            const parsed = JSON.parse(raw);
+            if (applyImportedObject(parsed)) {
+              closeModal();
+            }
+          } catch (err) {
+            showToast("JSONの構文が正しくありません");
+          }
+          return;
+        }
+
+        if (mode === "nextLive") {
+          state.nextLive = {
+            title: document.getElementById("f-nl-title").value.trim(),
+            project: document.getElementById("f-nl-project").value,
+            date: document.getElementById("f-nl-date").value,
+            venue: document.getElementById("f-nl-venue").value.trim(),
+            position: document.getElementById("f-nl-pos").value.trim(),
+            note: document.getElementById("f-nl-note").value.trim()
+          };
+          showToast("次の参戦予定を更新しました");
+        } else if (mode === "live") {
+          const payload = {
+            id: id || uid("live"),
+            title: document.getElementById("f-live-title").value.trim(),
+            project: document.getElementById("f-live-project").value,
+            date: document.getElementById("f-live-date").value,
+            venue: document.getElementById("f-live-venue").value.trim(),
+            position: document.getElementById("f-live-pos").value.trim() || "上手",
+            guitars: document.getElementById("f-live-guitars").value.trim(),
+            setlist: document.getElementById("f-live-setlist").value.trim(),
+            memo: document.getElementById("f-live-memo").value.trim()
+          };
+          if (id) {
+            state.lives = state.lives.map((x) => (x.id === id ? payload : x));
+            showToast("参戦記録を更新しました");
+          } else {
+            state.lives.unshift(payload);
+            showToast("参戦記録を追加しました");
+          }
+        } else if (mode === "riff") {
+          const payload = {
+            id: id || uid("riff"),
+            songTitle: document.getElementById("f-riff-song").value.trim(),
+            project: document.getElementById("f-riff-project").value,
+            timestamp: document.getElementById("f-riff-time").value.trim(),
+            comment: document.getElementById("f-riff-comment").value.trim(),
+            tags: normalizeTags(document.getElementById("f-riff-tags").value)
+          };
+          if (id) {
+            state.riffs = state.riffs.map((x) => (x.id === id ? payload : x));
+            showToast("推しリフを更新しました");
+          } else {
+            state.riffs.unshift(payload);
+            ui.todayRiffId = payload.id;
+            showToast("推しリフを登録しました");
+          }
+        } else if (mode === "gear") {
+          const payload = {
+            id: id || uid("gear"),
+            name: document.getElementById("f-gear-name").value.trim(),
+            category: document.getElementById("f-gear-cat").value,
+            project: document.getElementById("f-gear-proj").value.trim(),
+            notes: document.getElementById("f-gear-notes").value.trim()
+          };
+          if (id) {
+            state.gears = state.gears.map((x) => (x.id === id ? payload : x));
+            showToast("機材メモを更新しました");
+          } else {
+            state.gears.unshift(payload);
+            showToast("機材メモを追加しました");
+          }
+        }
+
+        saveState();
+        closeModal();
+        renderAll();
+      }
+
+      function exportJson() {
+        const payload = JSON.stringify(state, null, 2);
+        const blob = new Blob([payload], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+        const today = new Date().toISOString().slice(0, 10);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `ubukata-archive-backup-${today}.json`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        showToast("JSONバックアップを書き出しました");
+      }
+
+      function importJsonFile(file) {
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const parsed = JSON.parse(String(reader.result || ""));
+            applyImportedObject(parsed);
+          } catch (err) {
+            showToast("JSONの読み込みに失敗しました");
+          }
+        };
+        reader.readAsText(file);
+      }
+
+      let toastTimer = null;
+      function showToast(message) {
+        const el = document.getElementById("app-toast");
+        if (!el) return;
+        el.textContent = `◇ ${message}`;
+        el.classList.add("is-visible");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          el.classList.remove("is-visible");
+        }, 2600);
+      }
+
+      function init() {
+        pickRandomRiff(false);
+
+        document.querySelectorAll("[data-tab-target]").forEach((btn) => {
+          btn.addEventListener("click", () => switchTab(btn.getAttribute("data-tab-target")));
+        });
+
+        document.getElementById("btn-add-live")?.addEventListener("click", () => openModal("live"));
+        document.getElementById("btn-add-riff")?.addEventListener("click", () => openModal("riff"));
+        document.getElementById("btn-add-gear")?.addEventListener("click", () => openModal("gear"));
+
+        document.querySelectorAll("[data-live-filter]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            ui.liveFilterProject = btn.getAttribute("data-live-filter");
+            renderLiveLog();
+          });
+        });
+        document.querySelectorAll("[data-riff-filter]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            ui.riffFilterProject = btn.getAttribute("data-riff-filter");
+            renderRiffs();
+          });
+        });
+        document.querySelectorAll("[data-gear-filter]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            ui.gearFilterCategory = btn.getAttribute("data-gear-filter");
+            renderGears();
+          });
+        });
+
+        document.getElementById("live-search-input")?.addEventListener("input", (e) => {
+          ui.liveSearch = e.target.value;
+          renderLiveLog();
+        });
+        document.getElementById("riff-search-input")?.addEventListener("input", (e) => {
+          ui.riffSearch = e.target.value;
+          renderRiffs();
+        });
+        document.getElementById("gear-search-input")?.addEventListener("input", (e) => {
+          ui.gearSearch = e.target.value;
+          renderGears();
+        });
+
+        document.querySelectorAll("[data-action-export]").forEach((btn) => {
+          btn.addEventListener("click", exportJson);
+        });
+        const fileInput = document.getElementById("json-import-input");
+        document.querySelectorAll("[data-action-import]").forEach((btn) => {
+          btn.addEventListener("click", () => fileInput?.click());
+        });
+        fileInput?.addEventListener("change", (e) => {
+          const file = e.target.files?.[0];
+          if (file) importJsonFile(file);
+          e.target.value = "";
+        });
+        document.getElementById("btn-json-text")?.addEventListener("click", () => openModal("jsonText"));
+
+        document.getElementById("btn-reset-sample")?.addEventListener("click", () => {
+          openConfirmModal(
+            "初期サンプルデータの復元",
+            "現在のデータを初期サンプルデータにリセットしますか？（必要に応じて先にJSONエクスポートでバックアップしてください）",
+            "復元する",
+            () => {
+              state = createSampleData();
+              ui.todayRiffId = null;
+              saveState();
+              renderAll();
+              showToast("サンプルデータを復元しました");
+            }
+          );
+        });
+
+        document.getElementById("modal-close-btn")?.addEventListener("click", closeModal);
+        document.getElementById("modal-cancel-btn")?.addEventListener("click", closeModal);
+        document.getElementById("editor-modal")?.addEventListener("click", (e) => {
+          if (e.target.id === "editor-modal") closeModal();
+        });
+        document.getElementById("editor-form")?.addEventListener("submit", handleFormSubmit);
+        document.addEventListener("keydown", (e) => {
+          if (e.key === "Escape") closeModal();
+        });
+
+        renderAll();
+      }
+
+      if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", init);
+      } else {
+        init();
+      }
+    })();
+  </script>
+</body>
+</html>
